@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>ESP Async Web Server</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" type="text/css" href="../css/pico.css" />
+    <link rel="stylesheet" type="text/css" href="../css/custom.css" />
+    <link rel="stylesheet" type="text/css" href="../css/icons.css" />
+    <script src="../js/doc.js" defer></script>
+    <script src="../js/events.js" defer></script>
+    <script src="../js/fun.js" defer></script>
+    <script src="../js/lang.js" defer></script>
+    <style></style>
+    <script>
+      function test() {
+        document.getElementById("tab9").classList.add("active");
+        localizePage("de");
+      }
+      setInterval(test, 1000);
+    </script>
+  </head>
+  <body>
+    <!-- Layout -->
+    <header
+      style="
+        height: 100px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      "></header>
+    <!-- Tab-Content -->
+    <main class="container">
+      <!--SECTION-START-->
+      <!-- System-Inhalt hier -->
+      <div id="tab9" class="tab-content information-page information-page--compact">
+        <header class="page-heading">
+          <h1 data-i18n="system"></h1>
+          <p data-i18n="system_subtitle"></p>
+        </header>
+<div class="information-grid">
+<article class="card">
+<h2 class="table-header" data-i18n="wifi"></h2>
+<table class="striped">
+              <tbody>
+                <tr><td data-i18n="connection"></td><td id="p09_wifi_status" class="table-value" data-info-state="connection"></td></tr>
+<tr>
+                  <td data-i18n="wifi_ip"></td>
+                  <td id="p09_wifi_ip" class="table-value"></td>
+                </tr>
+                <tr>
+                  <td data-i18n="wifi_signal"></td>
+                  <td id="p09_wifi_signal" class="table-value"></td>
+                </tr>
+                <tr>
+                  <td data-i18n="wifi_rssi"></td>
+                  <td id="p09_wifi_rssi" class="table-value"></td>
+                </tr>
+              </tbody>
+            </table>
+</article>
+<article class="card">
+<h2 class="table-header" data-i18n="info_ethernet"></h2>
+<table class="striped">
+              <tbody>
+                <tr>
+                  <td data-i18n="eth_status"></td>
+                  <td id="p09_eth_status" class="table-value" data-info-state="connection" data-info-enabled="cfg_eth_enable"></td>
+                </tr>
+                <tr>
+                  <td data-i18n="eth_ip"></td>
+                  <td id="p09_eth_ip" class="table-value"></td>
+                </tr>
+                <tr>
+                  <td data-i18n="eth_link_speed"></td>
+                  <td id="p09_eth_link_speed" class="table-value"></td>
+                </tr>
+                <tr>
+                  <td data-i18n="eth_full_duplex"></td>
+                  <td id="p09_eth_full_duplex" class="table-value"></td>
+                </tr>
+              </tbody>
+            </table>
+</article>
+<article class="card">
+            <h2 class="table-header" data-i18n="mqtt_info"></h2>
+            <table class="striped">
+              <tbody>
+                <tr>
+                  <td data-i18n="state"></td>
+                  <td id="p09_mqtt_status" class="table-value"></td>
+                </tr>
+                <tr>
+                  <td data-i18n="connection"></td>
+                  <td id="p09_mqtt_connection" class="table-value" data-info-state="connection" data-info-enabled="cfg_mqtt_enable" data-info-disabled-source="p09_mqtt_status"></td>
+                </tr>
+                <tr>
+                  <td data-i18n="last_error"></td>
+                  <td id="p09_mqtt_last_err" class="table-value"></td>
+                </tr>
+              </tbody>
+            </table>
+          <p class="information-note" data-i18n="info_mqtt_error_hint"></p>
+</article>
+<article class="card">
+            <h2 class="table-header" data-i18n="kessel_rs232"></h2>
+            <table class="striped">
+              <tbody>
+                <tr><td data-i18n="connection"></td><td id="p09_rs232_status" class="table-value">—</td></tr>
+                <tr><td data-i18n="kessel_baud"></td><td id="p09_rs232_baud" class="table-value">—</td></tr>
+                <tr><td data-i18n="sent"></td><td id="p09_rs232_tx" class="table-value">—</td></tr>
+                <tr><td data-i18n="received"></td><td id="p09_rs232_rx" class="table-value">—</td></tr>
+                <tr><td data-i18n="kessel_uart_errors"></td><td id="p09_rs232_errors" class="table-value">—</td></tr>
+                <tr><td data-i18n="kessel_storage"></td><td id="p09_kessel_storage" class="table-value">—</td></tr>
+                <tr><td data-i18n="kessel_drop_count"></td><td id="p09_lost_deliveries" class="table-value">—</td></tr>
+              </tbody>
+            </table>
+          </article>
+<article class="card">
+<h2 class="table-header" data-i18n="sysinfo"></h2>
+<table class="striped">
+              <tbody>
+                <tr>
+                  <td data-i18n="sw_version"></td>
+                  <td id="p09_sw_version" class="table-value"></td>
+                </tr>
+                <tr>
+                  <td data-i18n="date"></td>
+                  <td id="p09_sw_date" class="table-value"></td>
+                </tr>
+              </tbody>
+            </table>
+<table class="striped">
+              <tbody>
+                <tr>
+                  <td data-i18n="lifetime"></td>
+                  <td id="p09_uptime" class="table-value"></td>
+                </tr>
+                <tr>
+                  <td data-i18n="restart_reason"></td>
+                  <td id="p09_restart_reason" class="table-value"></td>
+                </tr>
+              </tbody>
+            </table>
+</article>
+<article class="card">
+<h2 class="table-header" data-i18n="info_memory"></h2>
+<table class="striped memory-table">
+              <tbody>
+                <tr><td data-i18n="info_firmware_used"></td><td class="table-value"><span id="p09_esp_flash_usage"></span><span class="information-unit">%</span><span class="memory-detail"><span id="p09_firmware_size"></span> / <span id="p09_firmware_capacity"></span> kB</span><progress data-info-meter="p09_esp_flash_usage" max="100" aria-label="Flash" hidden></progress></td></tr>
+                <tr><td data-i18n="info_ram_free"></td><td class="table-value"><span id="p09_heap_free"></span><span class="information-unit">kB</span><span class="memory-detail"><span id="p09_esp_heap_usage"></span> % <span data-i18n="info_memory_used"></span></span><progress data-info-meter="p09_esp_heap_usage" max="100" aria-label="Heap" hidden></progress></td></tr>
+                <tr><td data-i18n="info_largest_free_block"></td><td class="table-value"><span id="p09_esp_maxallocheap"></span><span class="information-unit">kB</span></td></tr>
+                <tr><td data-i18n="info_minimum_free_ram"></td><td class="table-value"><span id="p09_esp_minfreeheap"></span><span class="information-unit">kB</span></td></tr>
+              </tbody>
+            </table>
+</article>
+</div>
+</div>
+      <!--SECTION-END-->
+    </main>
+    <!-- Footer -->
+    <footer
+      style="
+        height: 100px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      ">
+      <div id="status">STATUS</div>
+    </footer>
+  </body>
+</html>

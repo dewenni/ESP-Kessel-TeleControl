@@ -1,0 +1,194 @@
+/* Read-only pages share the dashboard surfaces and existing WebSocket targets. */
+.information-page { container-type: inline-size; }
+.information-grid, .information-page .heating-circuit-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+  margin-bottom: 1rem;
+}
+.information-page.heating-circuit, .information-page--compact { max-width: 64rem; }
+.information-page .card {
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 1.25rem;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: 0.75rem;
+}
+.information-page .table-header { margin: 0 0 0.75rem; font-size: 1.1rem; font-weight: 500; }
+.information-page table { margin-bottom: 0; }
+.information-page table + table { margin-top: 1rem; }
+.information-page td { overflow-wrap: anywhere; }
+.information-page td:first-child { width: 59%; }
+.information-page .table-value { text-align: right; font-variant-numeric: tabular-nums; }
+.information-note { color: var(--ui-muted); font-size: max(12px, 0.8rem); line-height: 1.5; margin: 0.9rem 0 0; overflow-wrap: anywhere; }
+.information-runtime { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 1.65rem; font-variant-numeric: tabular-nums; }
+.information-runtime small { font-size: 0.9rem; color: var(--ui-muted); }
+.information-page .is-active { color: var(--ui-accent); }
+.information-page .is-error { color: var(--pico-del-color); }
+.information-page .is-connected { color: var(--ui-connected); }
+.information-unit { margin-left: 0.35rem; white-space: nowrap; }
+.information-page [data-info-meter] { display: block; width: 8rem; max-width: 100%; height: 0.3rem; margin: 0.5rem 0 0 auto; --pico-progress-color: var(--ui-target); --pico-progress-background-color: color-mix(in srgb, var(--ui-muted) 35%, var(--ui-surface)); }
+.information-page [data-info-meter][hidden] { display: none; }
+.tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.information-page .tools form { margin: 0; min-width: 0; }
+.information-page .tools label { display: block; margin-bottom: 0.5rem; }
+.information-page .tools input[type=file] { width: 100%; min-width: 0; margin: 0; }
+.tools-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
+.tools-actions > button, .tools-actions > input[type=submit] { width: auto; max-width: 100%; margin: 0; white-space: normal; }
+.information-page .tools progress { margin: 1rem 0 0; }
+.log-toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) max-content; gap: 0.75rem; align-items: end; margin-bottom: 1rem; }
+.log-toolbar > div { min-width: 0; }
+.log-toolbar [hidden] { display: none; }
+.log-toolbar label { display: block; font-size: 0.85rem; color: var(--ui-muted); margin-bottom: 0.4rem; }
+.log-toolbar select { width: 100%; margin: 0; }
+.log-toolbar .tools-actions { justify-content: end; margin: 0; }
+.log-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.log-recording { display: flex; align-items: center; gap: 0.8rem; min-height: 44px; margin: 0; }
+.log-recording input { margin: 0; }
+.information-page [data-info-state="connection"]::before {
+  content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%;
+  margin-right: 0.5rem; vertical-align: middle; background: var(--ui-muted);
+}
+.information-page .is-connected[data-info-state]::before { background: var(--ui-connected); }
+.information-page .is-disconnected[data-info-state]::before { background: var(--pico-del-color); }
+.information-page [data-info-state="connection"] { color: var(--ui-text); }
+#p10_log_output { font: max(12px, 0.85rem)/1.7 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#p10_log_output > div { padding: 0.35rem 0; border-bottom: 1px solid var(--ui-border); }
+#p10_log_output .log-warning { color: var(--ui-accent); }
+#p10_log_output .log-error { color: var(--pico-del-color); }
+#p10_log_output .log-debug { color: var(--ui-muted); }
+@container (max-width: 850px) {
+  .information-grid, .information-page .heating-circuit-info { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 420px) {
+  .information-page .card { padding: 1rem; }
+  .tools-actions > button, .tools-actions > input[type=submit] { flex: 1 1 100%; }
+}
+
+@container (max-width: 1000px) {
+  .log-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .log-toolbar .tools-actions { grid-column: auto; }
+}
+@container (max-width: 420px) {
+  .log-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .log-toolbar .tools-actions { justify-content: start; }
+}
+
+/* Keep accessible file labels without repeating the card headings. */
+.information-page .tools .tools-file-label {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* Keep each update source and its action in a separate, labelled area. */
+.information-page .tools-firmware, .information-page .tools-configuration { grid-column: 1 / -1; padding: 0; overflow: hidden; }
+.information-page .tools > .table-header { padding: 1.25rem; margin: 0; border-bottom: 1px solid var(--ui-border); }
+.information-page .tools:not(.tools-firmware):not(.tools-configuration) > .table-header {
+  margin: -1.25rem -1.25rem 1.25rem;
+}
+@container (max-width: 420px) {
+  .information-page .tools:not(.tools-firmware):not(.tools-configuration) > .table-header { margin: -1rem -1rem 1rem; padding: 1rem; }
+}
+.tools-update-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tools-update-method { min-width: 0; padding: 1.25rem; display: flex; flex-direction: column; }
+.tools-update-method + .tools-update-method { border-left: 1px solid var(--ui-border); }
+.tools-update-method h3 { font-size: 1rem; font-weight: 500; margin: 0 0 0.5rem; }
+.tools-method-description { color: var(--ui-muted); font-size: 0.85rem; margin: 0 0 1.25rem; flex-grow: 1; }
+.tools-method-title { display: flex; align-items: center; gap: 0.6rem; }
+.tools-method-title .svg, .tools-upload-icon { width: 22px; height: 22px; flex: 0 0 22px; color: var(--ui-target); }
+.tools-source-box { display: flex; align-items: center; min-height: 5rem; padding: 0.9rem; background: var(--ui-field); border: 1px solid var(--ui-border); border-radius: 0.6rem; }
+.tools-version-info { flex-direction: column; align-items: start; justify-content: center; gap: 0.3rem; font-size: 0.85rem; }
+.tools-version-info strong { font-weight: 500; }
+.tools-version-info span { color: var(--ui-muted); }
+@container (max-width: 700px) {
+  .tools-update-methods { grid-template-columns: minmax(0, 1fr); }
+  .tools-update-method + .tools-update-method { border-left: 0; border-top: 1px solid var(--ui-border); }
+}
+@container (max-width: 420px) {
+  .information-page .tools-firmware, .information-page .tools-configuration { padding: 0; }
+  .information-page .tools-firmware > .table-header, .information-page .tools-configuration > .table-header, .tools-update-method { padding: 1rem; }
+}
+
+.memory-detail { display: block; margin-top: 0.25rem; color: var(--ui-muted); font-size: max(12px, 0.8rem); }
+
+.memory-table { table-layout: fixed; }
+
+.information-stack { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+
+.tools-version-info > div { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; }
+.tools-version-info a:visited { color: var(--pico-primary); }
+#p00_update_btn_hide { margin: 0; }
+#p00_update_btn { width: auto; margin: 0; }
+#github_progress_bar { --pico-progress-color: var(--ui-accent); }
+
+/* Translate the file picker in the WebUI instead of using browser-language text. */
+.tools-file-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
+.tools-file-picker > button { width: auto; margin: 0; flex-shrink: 0; }
+.tools-file-picker > span { min-width: 0; overflow-wrap: anywhere; color: var(--ui-muted); }
+
+/* Keep configuration actions in clearly separated, evenly sized groups. */
+.tools-config-picker { margin-top: 1rem; }
+.tools-config-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.tools-config-file-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tools-configuration .tools-config-actions > button { width: 100%; }
+/* Share row heights and reserve a separate row for the import status. */
+.tools-configuration .tools-update-methods { grid-template-rows: repeat(5, auto); }
+.tools-configuration .tools-update-method { display: grid; grid-template-rows: subgrid; grid-row: span 5; }
+.tools-configuration form { display: contents; }
+@container (max-width: 700px) {
+  .tools-configuration .tools-update-methods { grid-template-rows: none; }
+  .tools-configuration .tools-update-method { display: flex; grid-row: auto; }
+  .tools-configuration form { display: block; }
+  .tools-config-picker-placeholder { display: none; }
+}
+@container (max-width: 420px) {
+  .tools-config-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Override the shared footer surface only while the message flies in/out. */
+.footerBar.msgBar { transform: translateY(100%); }
+.footerBar.msgBar.visible { transform: translateY(0); }
+
+/* Alarm memory: an atomic received snapshot; only open entries need a badge. */
+#tab8 { max-width: 76rem; }
+.alarm-summary { margin: 0 0 1.5rem; padding: 1.15rem 1.3rem; background: var(--ui-surface); border: 1px solid var(--ui-border); border-left: 4px solid var(--ui-target); border-radius: 0.75rem; }
+.alarm-summary.is-alarm { border-left-color: var(--pico-del-color); }
+.alarm-summary.is-unknown { border-left-color: var(--ui-accent); }
+.alarm-summary h2 { margin: 0 0 0.35rem; font-size: 1.15rem; font-weight: 500; }
+.alarm-summary p { margin: 0; color: var(--ui-muted); font-size: 0.85rem; }
+.alarm-section { margin-bottom: 1.5rem; }
+.alarm-section-heading { display: flex; gap: 0.65rem; align-items: center; margin-bottom: 0.75rem; }
+.alarm-section-heading h2 { margin: 0; font-size: 1.05rem; font-weight: 500; }
+.alarm-count { padding: 0 0.5rem; border-radius: 1rem; background: var(--ui-rail); color: var(--ui-muted); font-size: 0.75rem; }
+.alarm-list { border: 1px solid var(--ui-border); border-radius: 0.75rem; overflow: hidden; background: var(--ui-surface); }
+.information-page .alarm-entry { display: grid; grid-template-columns: minmax(0, 1fr) 10rem 10rem; align-items: center; gap: 1rem; margin: 0; padding: 1.15rem 1.25rem; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.alarm-entry + .alarm-entry { border-top: 1px solid var(--ui-border); }
+.alarm-identity, .alarm-date { min-width: 0; overflow-wrap: anywhere; }
+.alarm-entry h3 { margin: 0; font-size: 0.95rem; font-weight: 500; }
+.alarm-badge { display: block; color: var(--pico-del-color); font-size: 0.75rem; margin-bottom: 0.35rem; }
+.alarm-date-label { display: block; color: var(--ui-muted); font-size: 0.75rem; margin-bottom: 0.25rem; }
+.alarm-date-value { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.alarm-empty { padding: 1rem 1.25rem; margin: 0; border: 1px dashed var(--ui-border); border-radius: 0.65rem; color: var(--ui-muted); font-size: 0.85rem; }
+.alarm-originals { border-top: 1px solid var(--ui-border); padding-top: 1rem; margin-top: 1.5rem; }
+.alarm-originals summary { color: var(--ui-muted); font-size: 0.85rem; }
+.alarm-raw { font-size: 0.8rem; }
+.alarm-raw th { width: 7rem; font-weight: 400; }
+.alarm-raw td { text-align: left; }
+.alarm-nav-label { position: relative; display: inline-block; }
+.has-active-alarm .alarm-nav-label::after { content: ""; position: absolute; left: calc(100% + 7px); top: 0.15em; width: 8px; height: 8px; border-radius: 50%; background: #e34d59; }
+@container (max-width: 700px) {
+  .information-page .alarm-entry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .alarm-identity { grid-column: 1 / -1; }
+}
+@container (max-width: 420px) {
+  .information-page .alarm-entry, .alarm-summary { padding: 1rem; }
+  .alarm-raw th { width: auto; }
+}
+
+.kessel-sms { white-space: pre-wrap; overflow-wrap: anywhere; }
+.kessel-alarm-card { overflow-x: auto; }
+.kessel-alarm-card td:last-child { overflow-wrap: anywhere; }
+.tools-firmware .tools-update-methods { grid-template-columns: minmax(0, 1fr); }

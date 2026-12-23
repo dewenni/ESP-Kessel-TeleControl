@@ -1,0 +1,20 @@
+.pio
+.clang_complete
+.gcc-flags.json
+.DS_Store
+.vscode/settings.json
+.vscode/launch.json
+.vscode/extensions.json
+.vscode/c_cpp_properties.json
+.travis.yml
+Todo.txt
+zTemp
+web/temp
+work
+
+# Generated build outputs
+/web/output/
+/release/
+
+# EspWebUI creates per-project headers at build time
+/include/gzip_*.h

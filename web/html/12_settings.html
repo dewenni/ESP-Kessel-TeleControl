@@ -1,0 +1,632 @@
+<!doctype html>
+<html data-theme="dark">
+  <head>
+    <title>ESP Async Web Server</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" type="text/css" href="../css/pico.css" />
+    <link rel="stylesheet" type="text/css" href="../css/custom.css" />
+    <link rel="stylesheet" type="text/css" href="../css/icons.css" />
+    <script src="../js/doc.js" defer></script>
+    <script src="../js/lang.js" defer></script>
+    <script src="../js/fun.js" defer></script>
+    <script src="../js/events.js" defer></script>
+    <style></style>
+    <script>
+      function test() {
+        document.getElementById("tab12").classList.add("active");
+        localizePage("de");
+      }
+      setInterval(test, 1000);
+    </script>
+  </head>
+  <body>
+    <!-- Layout -->
+    <header
+      style="
+        height: 100px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      "></header>
+    <!-- Tab-Content -->
+    <main class="container">
+      <!--SECTION-START-->
+      <div id="tab12" class="tab-content">
+        <header class="page-heading">
+          <h1 data-i18n="settings"></h1>
+          <p data-i18n="settings_subtitle"></p>
+        </header>
+  <div class="settings-layout" data-settings data-settings-layout="tabs">
+    <div class="settings-body">
+      <aside class="settings-category-nav" aria-labelledby="p12_settings_area_label">
+        <label class="settings-category-picker">
+          <span id="p12_settings_area_label" data-i18n="settings_area"></span>
+          <select id="p12_settings_area" data-settings-select data-ui-local></select>
+        </label>
+        <div class="settings-category-list" data-settings-list></div>
+      </aside>
+      <div class="settings-panels" data-connection-required>
+        <section id="p12_settings_general" class="settings-panel" data-settings-group="general" data-settings-label="settings_general">
+          <h2 data-i18n="settings_general"></h2>
+<details name="settings-general">
+              <summary data-i18n="language"></summary>
+              <select id="cfg_lang">
+                <option value="0" data-i18n="german"></option>
+                <option value="1" data-i18n="english"></option>
+              </select>
+            </details>
+<hr />
+<details name="settings-general">
+<summary data-i18n="settings_time"></summary>
+<h3 data-i18n="ntp"></h3>
+              <div class="section-header">
+                <label for="ntp_enable" data-i18n="activate"></label>
+                <div class="switch-container">
+                  <input
+                    name="ntp_enable"
+                    type="checkbox"
+                    role="switch"
+                    id="cfg_ntp_enable" />
+                </div>
+              </div>
+              <br />
+              <label for="ntp_server" data-i18n="server"></label>
+              <input type="text" id="cfg_ntp_server" name="ntp_server" />
+              <div class="leftright">
+                <label for="time_zone" data-i18n="ntp_tz"></label>
+                <button
+                  id="p12_ntp_open_dialog_btn"
+                  class="i_help"
+                  style="
+                    height: 30px;
+                    background-color: transparent;
+                    border: none;
+                  "></button>
+              </div>
+              <input type="text" id="cfg_ntp_tz" name="time_zone" />
+
+<h3 data-i18n="datetime"></h3>
+              <label data-i18n="act_date"></label>
+              <input
+                id="p12_ntp_date"
+                style="margin-right: 2%"
+                type="date"
+                value="--"
+                aria-label="Read-only input"
+                readonly />
+              <label data-i18n="act_time"></label>
+              <input
+                id="p12_ntp_time"
+                style="margin-right: 2%"
+                type="time"
+                value="--"
+                aria-label="Read-only input"
+                readonly />
+
+</details>
+        </section>
+        <section id="p12_settings_network" class="settings-panel" data-settings-group="network" data-settings-label="settings_network">
+          <h2 data-i18n="settings_network"></h2>
+<details name="settings-network">
+              <summary data-i18n="wifi"></summary>
+              <label for="wifi_hostname" data-i18n="hostname"></label>
+              <input type="text" id="cfg_wifi_hostname" name="wifi_hostname" />
+              <label for="wifi_ssid" data-i18n="ssid"></label>
+              <fieldset role="group">
+                <input
+                  type="text"
+                  id="cfg_wifi_ssid"
+                  aria-describedby="p12_wifi_ssid_hint"
+                  name="wifi_ssid"
+                  style="min-width: 0" />
+                <button
+                  type="button"
+                  id="p12_wifi_ssid_scan_btn"
+                  data-i18n="wifi_ssid_search"
+                  style="white-space: nowrap; flex: 0 0 auto"></button>
+              </fieldset>
+              <small id="p12_wifi_ssid_hint" data-i18n="wifi_ssid_hint"></small>
+              <dialog
+                id="p12_wifi_ssid_dialog"
+                aria-labelledby="p12_wifi_ssid_title">
+                <article style="width: min(48rem, 95vw)">
+                  <header
+                    id="p12_wifi_ssid_title"
+                    data-i18n="wifi_ssid_title"></header>
+                  <p
+                    id="p12_wifi_ssid_status"
+                    role="status"
+                    aria-live="polite"></p>
+                  <label
+                    for="p12_wifi_ssid_list"
+                    data-i18n="wifi_ssid_select"></label>
+                  <select
+                    id="p12_wifi_ssid_list"
+                    size="6"
+                    style="width: 100%"></select>
+                  <footer>
+                    <button
+                      type="button"
+                      id="p12_wifi_ssid_retry_btn"
+                      data-i18n="wifi_ap_retry"></button>
+                    <button
+                      type="button"
+                      id="p12_wifi_ssid_apply_btn"
+                      data-i18n="wifi_ap_apply"></button>
+                    <button
+                      type="button"
+                      id="p12_wifi_ssid_close_btn"
+                      class="secondary"
+                      data-i18n="close"></button>
+                  </footer>
+                </article>
+              </dialog>
+              <label for="wifi_password">Passwort</label>
+              <input
+                type="password"
+                id="cfg_wifi_password"
+                name="wifi_password" />
+
+              <label for="cfg_wifi_bssid" data-i18n="wifi_ap_bssid"></label>
+              <fieldset role="group">
+                <input
+                  type="text"
+                  id="cfg_wifi_bssid"
+                  aria-describedby="p12_wifi_ap_hint"
+                  name="wifi_bssid"
+                  placeholder="AA:BB:CC:DD:EE:FF"
+                  maxlength="17"
+                  oninput="validateWiFiBssid(this)"
+                  style="min-width: 0" />
+                <button
+                  type="button"
+                  id="p12_wifi_ap_scan_btn"
+                  data-i18n="wifi_ap_search"
+                  style="white-space: nowrap; flex: 0 0 auto"></button>
+              </fieldset>
+              <small id="p12_wifi_ap_hint" data-i18n="wifi_ap_hint"></small>
+              <span id="p12_wifi_ap_results" hidden></span>
+
+              <dialog
+                id="p12_wifi_ap_dialog"
+                aria-labelledby="p12_wifi_ap_title">
+                <article style="width: min(48rem, 95vw)">
+                  <header
+                    id="p12_wifi_ap_title"
+                    data-i18n="wifi_ap_title"></header>
+                  <p>
+                    <span data-i18n="ssid"></span>:
+                    <strong id="p12_wifi_ap_ssid"></strong>
+                  </p>
+                  <p
+                    id="p12_wifi_ap_status"
+                    role="status"
+                    aria-live="polite"></p>
+                  <label
+                    for="p12_wifi_ap_list"
+                    data-i18n="wifi_ap_select"></label>
+                  <select
+                    id="p12_wifi_ap_list"
+                    size="6"
+                    style="width: 100%"></select>
+                  <footer>
+                    <button
+                      type="button"
+                      id="p12_wifi_ap_retry_btn"
+                      data-i18n="wifi_ap_retry"></button>
+                    <button
+                      type="button"
+                      id="p12_wifi_ap_apply_btn"
+                      data-i18n="wifi_ap_apply"></button>
+                    <button
+                      type="button"
+                      id="p12_wifi_ap_close_btn"
+                      class="secondary"
+                      data-i18n="close"></button>
+                  </footer>
+                </article>
+              </dialog>
+
+              <div class="section-header">
+                <label for="cfg_wifi_power_save" data-i18n="wifi_power_save"></label>
+                <div class="switch-container">
+                  <input
+                    name="wifi_power_save"
+                    type="checkbox"
+                    role="switch"
+                    id="cfg_wifi_power_save"
+                    checked
+                    aria-describedby="p12_wifi_power_save_hint" />
+                </div>
+              </div>
+              <small
+                id="p12_wifi_power_save_hint"
+                data-i18n="wifi_power_save_hint"></small>
+              <br />
+
+              <div class="section-header">
+                <label for="man_ip_enable" data-i18n="static_ip"></label>
+                <div class="switch-container">
+                  <input
+                    name="man_ip_enable"
+                    type="checkbox"
+                    role="switch"
+                    hideOpt="WIFI_STATIC_IP"
+                    id="cfg_wifi_static_ip" />
+                </div>
+              </div>
+              <br />
+              <div class="WIFI_STATIC_IP">
+                <label for="ip_adr" data-i18n="ip_adr"></label>
+                <input
+                  type="url"
+                  data-type="ip"
+                  oninput="validateIP(this)"
+                  id="cfg_wifi_ipaddress"
+                  name="ip_adr" />
+                <label for="ip_subnet" data-i18n="ip_subnet"></label>
+                <input
+                  type="url"
+                  data-type="ip"
+                  oninput="validateIP(this)"
+                  id="cfg_wifi_subnet"
+                  name="ip_subnet" />
+                <label for="ip_gateway" data-i18n="ip_gateway"></label>
+                <input
+                  type="url"
+                  data-type="ip"
+                  oninput="validateIP(this)"
+                  id="cfg_wifi_gateway"
+                  name="ip_gateway" />
+                <label for="ip_dns" data-i18n="ip_dns"></label>
+                <input
+                  type="url"
+                  data-type="ip"
+                  oninput="validateIP(this)"
+                  id="cfg_wifi_dns"
+                  name="ip_dns" />
+              </div>
+            </details>
+<hr />
+<details name="settings-network">
+              <summary>Ethernet (W5500)</summary>
+              <div class="section-header">
+                <label for="eth_enable" data-i18n="activate"></label>
+                <div class="switch-container">
+                  <input
+                    name="eth_enable"
+                    type="checkbox"
+                    role="switch"
+                    id="cfg_eth_enable" />
+                </div>
+              </div>
+              <br />
+              <div class="settings-field settings-field--wide">
+                <label for="cfg_eth_hostname" data-i18n="hostname"></label>
+                <input type="text" id="cfg_eth_hostname" name="eth_hostname" />
+              </div>
+              <button type="button" class="outline" data-ui-local id="p12_gpio_open" data-i18n="gpio_open"></button>
+              <div class="section-header">
+                <label for="man_ip_enable" data-i18n="static_ip"></label>
+                <div class="switch-container">
+                  <input
+                    name="man_ip_enable"
+                    type="checkbox"
+                    role="switch"
+                    hideOpt="ETH_STATIC_IP"
+                    id="cfg_eth_static_ip" />
+                </div>
+              </div>
+              <br />
+              <div class="ETH_STATIC_IP">
+                <label for="ip_adr" data-i18n="ip_adr"></label>
+                <input
+                  type="url"
+                  data-type="ip"
+                  oninput="validateIP(this)"
+                  id="cfg_eth_ipaddress"
+                  name="ip_adr" />
+                <label for="ip_subnet" data-i18n="ip_subnet"></label>
+                <input
+                  type="url"
+                  data-type="ip"
+                  oninput="validateIP(this)"
+                  id="cfg_eth_subnet"
+                  name="ip_subnet" />
+                <label for="ip_gateway" data-i18n="ip_gateway"></label>
+                <input
+                  type="url"
+                  data-type="ip"
+                  oninput="validateIP(this)"
+                  id="cfg_eth_gateway"
+                  name="ip_gateway" />
+                <label for="ip_dns" data-i18n="ip_dns"></label>
+                <input
+                  type="url"
+                  data-type="ip"
+                  oninput="validateIP(this)"
+                  id="cfg_eth_dns"
+                  name="ip_dns" />
+              </div>
+            </details>
+        </section>
+        <section id="p12_settings_integrations" class="settings-panel" data-settings-group="integrations" data-settings-label="settings_integrations">
+          <h2 data-i18n="settings_integrations"></h2>
+<details name="settings-integrations" id="p12_mqtt_settings">
+              <summary data-i18n="mqtt"></summary>
+              <div class="section-header">
+                <label for="mqtt_enable" data-i18n="activate"></label>
+                <div class="switch-container">
+                  <input
+                    name="mqtt_enable"
+                    type="checkbox"
+                    role="switch"
+                    id="cfg_mqtt_enable" />
+                </div>
+              </div>
+              <div role="group">
+                <button
+                  type="button"
+                  id="p12_mqtt_test_btn"
+                  style="white-space: nowrap; flex: 0 0 auto"
+                  data-i18n="mqtt_connection_test"></button>
+                <input
+                  type="text"
+                  id="p12_mqtt_connection"
+                  style="height: auto; min-width: 0"
+                  aria-label="MQTT connection status"
+                  value="---"
+                  disabled />
+              </div>
+              <span id="p12_mqtt_connection_state" hidden></span>
+              <label for="mqtt_server" data-i18n="server"></label>
+              <input
+                type="text"
+                oninput="validateHost(this)"
+                id="cfg_mqtt_server"
+                name="mqtt_server" />
+              <label for="mqtt_port" data-i18n="port"></label>
+              <input type="text" id="cfg_mqtt_port" name="mqtt_port" />
+              <label for="mqtt_topic" data-i18n="topic"></label>
+              <input type="text" id="cfg_mqtt_topic" name="mqtt_topic" />
+              <label for="mqtt_user" data-i18n="user"></label>
+              <input type="text" id="cfg_mqtt_user" name="mqtt_user" />
+              <label for="mqtt_password" data-i18n="password"></label>
+              <input
+                type="password"
+                id="cfg_mqtt_password"
+                name="mqtt_password" />
+            </details>
+<hr />
+<details name="settings-integrations">
+              <summary data-i18n="pushover"></summary>
+              <div class="section-header">
+                <label for="pushover_enable" data-i18n="activate"></label>
+                <div class="switch-container">
+                  <input
+                    name="pushover_enable"
+                    type="checkbox"
+                    role="switch"
+                    id="cfg_pushover_enable" />
+                </div>
+              </div>
+              <br />
+              <label for="pushover_api_token" data-i18n="api_token"></label>
+              <input
+                type="password"
+                id="cfg_pushover_token"
+                name="pushover_api_token" />
+              <label for="pushover_user_key" data-i18n="user_key"></label>
+              <input
+                type="password"
+                id="cfg_pushover_user_key"
+                name="pushover_user_key" />
+              <label for="pushover_filter" data-i18n="filter"></label>
+              <select id="cfg_pushover_filter" name="pushover_filter">
+                <option value="0" data-i18n="alarm"></option>
+                <option value="1" data-i18n="alarm_info"></option>
+              </select>
+              <p id="p12_pushover_status" role="status"></p>
+              <label for="p12_pushover_test_msg" data-i18n="test_msg"></label>
+              <div>
+                <div role="group" name="pushover_test_msg">
+                  <input id="p12_pushover_test_msg" name="text" type="text" maxlength="255" />
+                  <button id="p12_pushover_test_btn" type="button" data-ui-local data-i18n="send"></button>
+                </div>
+              </div>
+            </details>
+        </section>
+        <section id="p12_settings_device" class="settings-panel" data-settings-group="device" data-settings-label="settings_device">
+          <h2 data-i18n="settings_device"></h2>
+<details name="settings-device" id="p12_gpio_section">
+              <summary data-i18n="gpio"></summary>
+              <br />
+              <div class="info-box">
+                <div class="info-icon" aria-hidden="true">&#9432;</div>
+                <div class="info-text" data-i18n="info_gpios"></div>
+              </div>
+              <br />
+              <h3 data-i18n="kessel_rs232"></h3>
+              <div class="settings-fields">
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_kessel_rx">RX</label>
+                  <input id="cfg_kessel_rx" class="num-input" type="number" min="-1" max="48" step="1" value="-1" />
+                </div>
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_kessel_tx">TX</label>
+                  <input id="cfg_kessel_tx" class="num-input" type="number" min="-1" max="48" step="1" value="-1" />
+                </div>
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_gpio_led_wifi" data-i18n="led_wifi"></label>
+                  <input id="cfg_gpio_led_wifi" class="num-input" type="number" min="-1" max="48" step="1" value="-1" />
+                </div>
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_gpio_led_heartbeat" data-i18n="led_heartbeat"></label>
+                  <input id="cfg_gpio_led_heartbeat" class="num-input" type="number" min="-1" max="48" step="1" value="-1" />
+                </div>
+              </div>
+              <h3>Ethernet (W5500)</h3>
+              <div class="settings-fields">
+                <div class="settings-field settings-field--compact">
+                  <div class="leftright">
+                    <label for="cfg_eth_gpio_sck">GPIO CLK</label>
+                    <button
+                      id="p12_eth_open_dialog_btn"
+                      type="button"
+                      data-ui-local
+                      aria-haspopup="dialog"
+                      aria-controls="p12_eth_dialog"
+                      aria-labelledby="p12_eth_help_title"
+                      class="i_help"></button>
+                  </div>
+                  <input type="number" id="cfg_eth_gpio_sck" name="eth_gpio_sck" />
+                </div>
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_eth_gpio_mosi">GPIO MOSI</label>
+                  <input type="number" id="cfg_eth_gpio_mosi" name="eth_gpio_mosi" />
+                </div>
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_eth_gpio_miso">GPIO MISO</label>
+                  <input type="number" id="cfg_eth_gpio_miso" name="eth_gpio_miso" />
+                </div>
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_eth_gpio_cs">GPIO CS</label>
+                  <input type="number" id="cfg_eth_gpio_cs" name="eth_gpio_cs" />
+                </div>
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_eth_gpio_irq">GPIO INT</label>
+                  <input type="number" id="cfg_eth_gpio_irq" name="eth_gpio_irq" />
+                </div>
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_eth_gpio_rst">GPIO RST</label>
+                  <input type="number" id="cfg_eth_gpio_rst" name="eth_gpio_rst" />
+                </div>
+              </div>
+              <div class="section-header">
+                <div class="leftright">
+                  <label for="cfg_eth_lvl_shift_en" data-i18n="eth_lvl_shift"></label>
+                  <button
+                    id="p12_eth_lvl_shift_info"
+                    type="button"
+                    class="i_help"
+                    data-ui-local
+                    aria-haspopup="dialog"
+                    aria-controls="p12_eth_dialog"
+                    aria-labelledby="p12_eth_help_title p12_eth_lvl_shift_heading"></button>
+                </div>
+                <div class="switch-container">
+                  <input
+                    name="eth_lvl_shift_en"
+                    type="checkbox"
+                    role="switch"
+                    hideOpt="ETH_LVL_SHIFT"
+                    id="cfg_eth_lvl_shift_en" />
+                </div>
+              </div>
+              <div class="ETH_LVL_SHIFT settings-fields">
+                <div class="settings-field settings-field--compact">
+                  <label for="cfg_eth_gpio_lvl_shift">GPIO EN</label>
+                  <input
+                    type="number"
+                    id="cfg_eth_gpio_lvl_shift"
+                    name="eth_gpio_lvl_shift" />
+                </div>
+              </div>
+</details>
+        </section>
+        <section id="p12_settings_maintenance" class="settings-panel" data-settings-group="maintenance" data-settings-label="settings_maintenance">
+          <h2 data-i18n="settings_maintenance"></h2>
+<details name="settings-maintenance">
+              <summary data-i18n="access"></summary>
+              <div class="section-header">
+                <label for="auth_enable" data-i18n="activate"></label>
+                <div class="switch-container">
+                  <input
+                    name="auth_enable"
+                    type="checkbox"
+                    role="switch"
+                    hideOpt="OPT_AUTH"
+                    id="cfg_auth_enable" />
+                </div>
+              </div>
+              <br />
+              <label for="auth_user" data-i18n="user"></label>
+              <input type="text" id="cfg_auth_user" name="auth_user" maxlength="63" />
+              <label for="auth_passw" data-i18n="password"></label>
+              <input type="password" id="cfg_auth_password" name="auth_passw" maxlength="63" />
+            </details>
+<hr />
+<details name="settings-maintenance">
+              <summary data-i18n="service_access"></summary>
+              <label for="cfg_service_password" data-i18n="service_password"></label>
+              <input type="password" id="cfg_service_password" name="service_password" maxlength="63" autocomplete="new-password" />
+              <p><small data-i18n="kessel_service_hint"></small></p>
+            </details>
+<hr />
+<details name="settings-maintenance" id="p12_crash_panel" data-connection-required>
+  <summary data-i18n="crash_title"></summary>
+  <p data-i18n="crash_hint"></p>
+  <p id="p12_crash_status" role="status" aria-live="polite"></p>
+  <pre id="p12_crash_summary" hidden style="white-space: pre-wrap; overflow-wrap: anywhere"></pre>
+  <div class="tools-actions">
+    <button type="button" data-ui-local id="p12_crash_info" data-i18n="crash_info"></button>
+    <button type="button" data-ui-local id="p12_crash_download" data-i18n="crash_download" disabled></button>
+    <button type="button" data-ui-local id="p12_crash_erase" data-i18n="crash_erase" disabled></button>
+  </div>
+</details>
+<hr />
+        </section>
+        <div class="settings-actions">
+<button
+              id="p12_btn_restart"
+              data-i18n="restart"
+              onclick="restartFunction()"
+              style="width: 100%; margin-bottom: 10px"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+<dialog id="p12_eth_dialog" aria-labelledby="p12_eth_help_title">
+              <article>
+                <h2 id="p12_eth_help_title" data-i18n="eth_help_title"></h2>
+                <h3 id="p12_eth_lvl_shift_heading" data-i18n="eth_lvl_shift"></h3>
+                <p data-i18n="eth_lvl_shift_info"></p>
+                <p data-i18n="eth_lvl_shift_bridge"></p>
+                <p data-i18n="eth_lvl_shift_gpio"></p>
+                
+                <div class="dash-footer">
+                  <button
+                    id="p12_eth_close_dialog_btn"
+                    type="button"
+                    data-ui-local
+                    data-i18n="close"
+                    style="width: 75%"></button>
+                </div>
+              </article>
+            </dialog>
+<dialog id="p12_ntp_dialog">
+              <article>
+                <div id="p12_ntp_help_output"></div>
+                <div class="dash-footer">
+                  <button
+                    id="p12_ntp_close_dialog_btn"
+                    data-i18n="close"
+                    style="width: 75%"></button>
+                </div>
+              </article>
+            </dialog>
+</div>
+      <!--SECTION-END-->
+    </main>
+    <!-- Footer -->
+    <footer
+      style="
+        height: 100px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      ">
+      <div id="status">STATUS</div>
+    </footer>
+  </body>
+</html>

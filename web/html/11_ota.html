@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>ESP Async Web Server</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" type="text/css" href="../css/pico.css" />
+    <link rel="stylesheet" type="text/css" href="../css/custom.css" />
+    <link rel="stylesheet" type="text/css" href="../css/icons.css" />
+    <script src="../js/doc.js" defer></script>
+    <script src="../js/lang.js" defer></script>
+    <script src="../js/fun.js" defer></script>
+    <script src="../js/events.js" defer></script>
+    <style></style>
+    <script>
+      function test() {
+        document.getElementById("tab11").classList.add("active");
+        localizePage("de");
+      }
+      setInterval(test, 1000);
+    </script>
+  </head>
+  <body>
+    <!-- Layout -->
+    <header
+      style="
+        height: 100px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      "></header>
+    <!-- Tab-Content -->
+    <main class="container">
+      <!--SECTION-START-->
+      <div id="tab11" class="tab-content information-page">
+        <header class="page-heading">
+          <h1 data-i18n="tools"></h1><p data-i18n="info_tools_subtitle"></p>
+        </header>
+        <div class="information-grid tools-grid">
+          <article class="card tools tools-firmware" data-connection-required>
+            <h2 class="table-header" data-i18n="info_firmware_update"></h2>
+            <div class="tools-update-methods">
+              <section class="tools-update-method">
+                <h3 class="tools-method-title"><svg class="tools-upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" /></svg><span data-i18n="info_update_local"></span></h3>
+                <p class="tools-method-description" data-i18n="info_update_local_hint"></p>
+            <form method="POST" action="#" enctype="multipart/form-data" id="ota_upload_form">
+              <label class="tools-file-label" for="ota_file_input" data-i18n="info_firmware_file"></label>
+              <div class="tools-source-box tools-file-picker">
+                <input type="file" name="ota_update" id="ota_file_input" onchange="ota_sub_fun(this)" accept=".bin" hidden />
+                <button type="button" data-ui-local data-i18n="info_choose_file" onclick="document.getElementById('ota_file_input').click()"></button>
+                <span data-selected-file="ota_file_input" data-i18n="info_no_file" aria-live="polite"></span>
+              </div>
+              <div class="tools-actions">
+                <button type="submit" id="ota_update_btn" disabled data-i18n="info_install_file"></button>
+              </div>
+              <div id="ota_status_txt" class="information-note" style="display:none" data-i18n="update_ready"></div>
+              <progress id="ota_progress_bar" style="display:none" max="100" value="0"></progress>
+            </form>
+              </section>
+            </div>
+          </article>
+          <article class="card tools tools-configuration" data-connection-required>
+            <h2 class="table-header" data-i18n="info_configuration"></h2>
+            <div class="tools-update-methods">
+              <section class="tools-update-method">
+                <h3 data-i18n="config_files_computer"></h3>
+                <form method="POST" action="#" enctype="multipart/form-data" id="file_upload_form">
+                  <div class="tools-source-box tools-version-info">
+                    <strong>config.json</strong>
+                    <div><span data-i18n="config_files_saved_at"></span>: <span id="config_saved_at" data-i18n="config_files_unknown"></span></div>
+                  </div>
+                  <label class="tools-file-label" for="file_input" data-i18n="info_config_file"></label>
+                  <div class="tools-file-picker tools-config-picker">
+                    <input type="file" name="file_update" id="file_input" accept=".json" onchange="file_sub_fun(this)" hidden />
+                    <button type="button" data-ui-local data-i18n="info_choose_file" onclick="document.getElementById('file_input').click()"></button>
+                    <span data-selected-file="file_input" data-i18n="info_no_file" aria-live="polite"></span>
+                  </div>
+                  <div class="tools-actions tools-config-actions tools-config-file-actions">
+                    <button type="submit" id="file_upload_btn" data-ui-local data-i18n="info_import" disabled></button>
+                    <button type="button" id="p11_export_btn" data-i18n="info_export" onclick="exportConfig()"></button>
+                    <button type="button" id="p11_file_show_btn" data-i18n="info_show"></button>
+                  </div>
+                  <div id="upload_status_txt" class="information-note" style="display:none" data-i18n="import_ready"></div>
+                </form>
+              </section>
+              <section class="tools-update-method">
+                <h3 data-i18n="config_files_device"></h3>
+                <div class="tools-source-box tools-version-info">
+                  <strong>config_backup.json</strong>
+                  <div><span data-i18n="config_files_backup_at"></span>: <span id="config_backup_at" data-i18n="config_files_missing"></span></div>
+                </div>
+                <div class="tools-config-picker-placeholder" aria-hidden="true"></div>
+                <div class="tools-actions tools-config-actions tools-config-file-actions">
+                  <button type="button" id="config_backup_btn" data-ui-local data-i18n="config_files_create"></button>
+                  <button type="button" id="config_restore_btn" data-ui-local data-i18n="config_files_restore" disabled></button>
+                  <button type="button" id="config_backup_export_btn" data-ui-local data-i18n="config_files_export" disabled></button>
+                </div>
+              </section>
+            </div>
+          </article>
+        </div>
+        <dialog id="open_config_dialog">
+            <article>
+              <header><strong>config.json</strong></header>
+              <p><span data-i18n="config_files_saved_at"></span>: <span id="config_dialog_saved_at" data-i18n="config_files_unknown"></span></p>
+              <pre id="config_output"></pre>
+              <div class="dash-footer">
+                <button
+                  id="p11_config_dialog_btn"
+                  data-i18n="close"
+                  style="width: 75%"></button>
+              </div>
+            </article>
+          </dialog>
+      </div>
+      <!--SECTION-END-->
+    </main>
+    <!-- Footer -->
+    <footer>
+      <div id="connectionLostBar" style="display: none">
+        <div data-i18n="lost_connection"></div>
+        <button
+          id="p99_reloadButton"
+          class="svg i_reload"
+          style="width: 100px"></button>
+      </div>
+    </footer>
+  </body>
+</html>

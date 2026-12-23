@@ -1,0 +1,129 @@
+<!--SECTION-START-->
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>ESP-Kessel-FKA</title>
+    <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
+    <link rel="stylesheet" type="text/css" href="lib.css" />
+    <link rel="stylesheet" type="text/css" href="user.css" />
+    <script defer src="lib.js" defer></script>
+    <script defer src="user.js" defer></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body>
+    <header class="app-header">
+      <strong class="app-brand">ESP-Kessel-FKA</strong>
+      <div class="app-modes">
+        <span class="setupModeBar">SETUP-MODE</span>
+      </div>
+      <div class="app-connection-actions">
+      <span id="p00_web_connection" class="app-connection" role="status" aria-live="polite">
+        <span id="p00_web_connection_text" data-i18n="ui_disconnected"></span>
+      </span>
+        <button id="p99_reloadButton" type="button" class="app-reload svg i_auto" data-ui-local aria-label="Reload" hidden></button>
+      </div>
+    </header>
+    <!-- Dialog Version -->
+
+    <!-- Dialog OTA-FAILED -->
+    <dialog id="ota_update_failed_dialog">
+      <article class="dash">
+        <div class="dash-main">
+          <div class="dash-header" data-i18n="update_failed"></div>
+          <div style="text-align: center">
+            <span data-i18n="error_text"></span>
+            <span id="p00_ota_upd_err"></span>
+          </div>
+          <div class="dash-content">
+            <p data-i18n="update_error_info"></p>
+          </div>
+          <div class="dash-footer">
+            <button
+              id="p00_ota_failed_btn"
+              data-i18n="ok"
+              style="width: 75%"></button>
+          </div>
+        </div>
+        <div class="dash-icon">
+          <div class="svg i_alarm"></div>
+        </div>
+      </article>
+    </dialog>
+    <!-- Dialog OTA-Done -->
+    <dialog id="ota_update_done_dialog">
+      <article class="dash">
+        <div class="dash-main">
+          <div class="dash-header" data-i18n="update_done"></div>
+          <div class="dash-content">
+            <p data-i18n="update_info"></p>
+          </div>
+          <div class="dash-footer">
+            <button
+              id="p00_ota_confirm_btn"
+              data-i18n="restart"
+              style="width: 75%"></button>
+          </div>
+        </div>
+        <div class="dash-icon">
+          <div class="svg i_update_done"></div>
+        </div>
+      </article>
+    </dialog>
+    <!--TOP-MENU-->
+    <nav>
+      <div class="topMenu">
+        <ul>
+          <li>
+            <strong class="app-brand">ESP-Kessel-FKA</strong>
+          </li>
+        </ul>
+        <div class="app-modes">
+          <span class="setupModeBar">SETUP</span>
+        </div>
+        <ul>
+          <li>
+            <details class="dropdown">
+              <summary id="topMenuDropdown" aria-label="Navigation">
+                <i class="svg i_menu" aria-hidden="true"></i>
+              </summary>
+              <ul class="nav-list">
+                <li><a data-tab="tab1" href="#" data-i18n="dashboard"></a></li>
+                <li><a data-tab="tab8" href="#" data-i18n="alarm"></a></li>
+                <li><a data-tab="tab9" href="#" data-i18n="system"></a></li>
+                <li><a data-tab="tab10" href="#" data-i18n="logger"></a></li>
+                <li><a data-tab="tab11" href="#" data-i18n="tools"></a></li>
+                <li><a data-tab="tab12" href="#" data-i18n="settings"></a></li>
+</ul>
+            </details>
+          </li>
+        </ul>
+      </div>
+    </nav>
+    <!--TOP-MENU-END-->
+    <!--SIDEBAR-->
+    <div class="sidebar">
+      <ul class="nav-list">
+        <li><a href="#" data-tab="tab1" class="active"><span class="links_name" data-i18n="dashboard"></span></a></li>
+        <li><a href="#" data-tab="tab8"><span class="links_name" data-i18n="alarm"></span></a></li>
+        <li><a href="#" data-tab="tab9"><span class="links_name" data-i18n="system"></span></a></li>
+        <li><a href="#" data-tab="tab10"><span class="links_name" data-i18n="logger"></span></a></li>
+        <li><a href="#" data-tab="tab11"><span class="links_name" data-i18n="tools"></span></a></li>
+        <li><a href="#" data-tab="tab12"><span class="links_name" data-i18n="settings"></span></a></li>
+</ul>
+      <div class="sidebar-status">
+        <button type="button" id="p00_version" class="sidebar-version" data-ui-local aria-controls="tab11"></button>
+        <i id="p00_wifi_icon" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="wifi-outer" d="M3 8a14 14 0 0 1 18 0"/><path class="wifi-middle" d="M6 11.5a9 9 0 0 1 12 0"/><path class="wifi-inner" d="M9 15a4.6 4.6 0 0 1 6 0"/><circle class="wifi-dot" cx="12" cy="19" r="0.8"/></svg></i>
+        <i id="p00_eth_icon" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v11h-3v4H9v-4H6zM9 3v4m3-4v4m3-4v4M12 18v3M8 21h8"/></svg></i>
+        <a href="/logout" class="sidebar-logout OPT_AUTH" aria-label="Abmelden" title="Abmelden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h11m-4-4 4 4-4 4"/></svg></a>
+      </div>
+    </div>
+    <!--Sidebar-END-->
+    <section class="home-section">
+      <main class="container-fluid">
+        <!--SECTION-END-->
+      </main>
+    </section>
+  </body>
+</html>
