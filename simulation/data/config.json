@@ -1,0 +1,14 @@
+{
+  "version": 0,
+  "kessel": {"rx": 18, "tx": 17},
+  "wifi": {
+    "ssid": "Wokwi-GUEST",
+    "password": "",
+    "hostname": "ESP-Kessel-FKA-Wokwi",
+    "power_save": false
+  },
+  "mqtt": {"enable": false, "server": "host.wokwi.internal", "topic": "esp-kessel-fka/simulation"},
+  "pushover": {"enable": false},
+  "auth": {"enable": false},
+  "logger": {"enable": true, "level": 3}
+}

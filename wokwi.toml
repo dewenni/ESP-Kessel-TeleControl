@@ -1,0 +1,16 @@
+[wokwi]
+version = 1
+
+[[mcu]]
+part = "kessel"
+firmware = ".pio/build/wokwi-esp32s3/firmware.wokwi.bin"
+elf = ".pio/build/wokwi-esp32s3/firmware.elf"
+
+[[mcu]]
+part = "comfort"
+firmware = ".pio/build/wokwi-comfort/firmware.bin"
+elf = ".pio/build/wokwi-comfort/firmware.elf"
+
+[[net.forward]]
+from = "localhost:8180"
+to = "target:80"

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "author": "ESP-Kessel-FKA",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-s3-devkitc-1",
+      "id": "kessel",
+      "top": 0,
+      "left": 0,
+      "attrs": { "flashSize": "8", "serialInterface": "USB_SERIAL_JTAG" }
+    },
+    {
+      "type": "board-esp32-h2-devkitm-1",
+      "id": "comfort",
+      "top": 0,
+      "left": 240,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    ["kessel:17", "comfort:4", "green", []],
+    ["comfort:5", "kessel:18", "blue", []]
+  ]
+}
