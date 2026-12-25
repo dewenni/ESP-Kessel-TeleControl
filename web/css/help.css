@@ -1,10 +1,10 @@
 /* Compact, offline-readable help using the project surfaces and native details. */
-.buderus-help .help-intro { max-width: 56rem; color: var(--ui-muted); }
+.kessel-help .help-intro { max-width: 56rem; color: var(--ui-muted); }
 .help-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 1.25rem 0; }
 .help-shortcuts a { margin: 0; display: flex; flex-direction: column; gap: 0.3rem; padding: 1rem; color: var(--ui-text); text-decoration: none; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 0.65rem; }
 .help-shortcuts a:hover { background: var(--ui-rail); }
 .help-shortcuts span { color: var(--ui-muted); font-size: 0.85rem; }
-.buderus-help .help-panel { padding: 0; margin: 0 0 0.75rem; border: 1px solid var(--ui-border); border-radius: 0.65rem; background: var(--ui-surface); scroll-margin-top: 1rem; }
+.kessel-help .help-panel { padding: 0; margin: 0 0 0.75rem; border: 1px solid var(--ui-border); border-radius: 0.65rem; background: var(--ui-surface); scroll-margin-top: 1rem; }
 .help-panel > summary { margin: 0; padding: 1rem 1.15rem; font-weight: 500; }
 .help-panel[open] > summary { border-bottom: 1px solid var(--ui-border); }
 .help-content { padding: 1.15rem; }
@@ -17,10 +17,25 @@
 .help-content dt:first-child { margin-top: 0; }
 .help-content dd { margin: 0.3rem 0 0; color: var(--ui-muted); }
 .help-table { overflow-x: auto; margin: 1rem 0; }
-.buderus-help .help-table td:first-child { width: auto; }
+.kessel-help .help-table td:first-child { width: auto; }
 .help-table table { font-size: 0.85rem; }
 .help-doc-links { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
 @container (max-width: 520px) {
   .help-shortcuts { grid-template-columns: minmax(0, 1fr); }
   .help-shortcuts a { padding: 0.8rem 1rem; }
+}
+
+.kessel-help .help-docs { margin-top: 1.5rem; }
+.kessel-help .help-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; margin-bottom: 1rem; }
+.kessel-help .help-filters label { font-size: 0.85rem; color: var(--ui-muted); }
+.kessel-help .help-filters :is(input, select) { margin: 0; width: 100%; }
+.kessel-help .help-table th[scope="row"] { font-weight: 500; color: var(--ui-text); }
+#p14_results th[scope="row"] { width: 5rem; font-variant-numeric: tabular-nums; }
+#p14_results th[scope="rowgroup"] { color: var(--ui-accent); font-weight: 500; background: var(--ui-rail); }
+#p14_results [hidden] { display: none; }
+@container (max-width: 520px) {
+  .kessel-help .help-filters { grid-template-columns: minmax(0, 1fr); }
+  .kessel-help .help-content { padding: 0.85rem; }
+  .kessel-help .help-table :is(th, td) { padding-inline: 0.3rem; }
+  #p14_results th[scope="row"] { width: 3.5rem; }
 }

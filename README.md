@@ -11,6 +11,7 @@ ESP32-Erweiterung für die MODEM-Schnittstelle der **KESSEL Staufix FKA Comfort*
 - **Meldungen** zeigt die letzten 24 gespeicherten KESSEL-SMS im Wortlaut, auch nach einem Neustart. **Nur Alarme** zeigt alle SMS mit mindestens einem als Störung eingestuften Ereignis.
 - **Logger** zeigt den laufenden Systemlog. Die Aufzeichnung und das Leeren betreffen den Systemlog im RAM.
 - **System**, **Tools** und **Einstellungen** übernehmen das Design und die Bedienmuster aus Buderus und Jarolift. Die Tools enthalten lokale Firmware-Updates und Import, Export sowie Gerätesicherung der JSON-Konfiguration.
+- **Hilfe** enthält den Anschluss an die Comfort, die Einstellungen mit Funktionstest und die durchsuchbaren Message-IDs aus dem [TeleControl-Installationsblatt 434-033, Stand 08/2024](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=2). Suche und Kategorien funktionieren lokal. Die Suche akzeptiert etwa **72**, **072**, **E:072** und **Motorfehler**. Einen Hinweis zum beobachteten Code **000** gibt es bei **080**. Beide Bedeutungen von **351** bleiben wie in der Vorlage sichtbar.
 - **WLAN**, **W5500**, **MQTT**, **Pushover** und **NTP** lassen sich in der WebUI konfigurieren.
 
 ## Build und Einrichtung
