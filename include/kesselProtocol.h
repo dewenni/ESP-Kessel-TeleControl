@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 constexpr size_t KESSEL_SMS_SIZE = 320;
 
@@ -47,3 +48,29 @@ struct KesselEvent {
 bool nextKesselEvent(const char *&cursor, KesselEvent &event);
 void kesselStation(const char *sms, char *station, size_t capacity);
 bool kesselIsAlarm(const char *id);
+bool kesselHasAlarm(const char *sms);
+
+// Even an empty event E:019() occupies seven bytes.
+static_assert(KESSEL_SMS_SIZE / 7 <= 64);
+uint64_t kesselAlarmBit(const char *sms, uint8_t eventIndex);
+
+enum class KesselAlarmState { Unknown, AwaitingClear, Cleared };
+
+struct KesselRecentAlarm {
+  KesselEvent event;
+  std::string_view station;
+  uint32_t sequence;
+  uint32_t clearedSequence;
+  KesselAlarmState state;
+  uint8_t eventIndex;
+};
+
+struct KesselRecentAlarms {
+  static constexpr size_t limit = 5;
+  KesselRecentAlarm entries[limit]{};
+  size_t total = 0;
+  size_t count = 0;
+
+  // Feed stored messages in reception order. Their text must outlive the view.
+  void add(const char *sms, uint32_t sequence, uint64_t acknowledged = 0, bool showAcknowledged = false);
+};

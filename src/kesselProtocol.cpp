@@ -1,5 +1,6 @@
 #include <kesselProtocol.h>
 
+#include <algorithm>
 #include <cstring>
 
 namespace {
@@ -150,21 +151,25 @@ bool nextKesselEvent(const char *&cursor, KesselEvent &event) {
   return false;
 }
 
-void kesselStation(const char *sms, char *station, size_t capacity) {
-  if (!capacity) return;
-  station[0] = '\0';
-  if (strncmp(sms, "von:", 4) != 0) return;
+namespace {
+std::string_view stationName(const char *sms) {
+  if (strncmp(sms, "von:", 4) != 0) return {};
   const char *start = sms + 4;
   while (*start == ' ' || *start == '\t') ++start;
   const char *end = start;
   KesselEvent event;
-  if (!nextKesselEvent(end, event)) return;
+  if (!nextKesselEvent(end, event)) return {};
   end = event.text - 6;
   while (end > start && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n')) --end;
-  size_t length = end - start;
-  if (length >= capacity) length = capacity - 1;
-  memcpy(station, start, length);
-  station[length] = '\0';
+  return {start, static_cast<size_t>(end - start)};
+}
+}
+
+void kesselStation(const char *sms, char *station, size_t capacity) {
+  if (!capacity) return;
+  const auto name = stationName(sms).substr(0, capacity - 1);
+  if (!name.empty()) name.copy(station, name.size());
+  station[name.size()] = '\0';
 }
 
 bool kesselIsAlarm(const char *id) {
@@ -177,4 +182,48 @@ bool kesselIsAlarm(const char *id) {
     if (strcmp(id, alarm) == 0) return true;
   }
   return false;
+}
+
+bool kesselHasAlarm(const char *sms) {
+  KesselEvent event;
+  while (nextKesselEvent(sms, event)) {
+    if (kesselIsAlarm(event.id)) return true;
+  }
+  return false;
+}
+
+uint64_t kesselAlarmBit(const char *sms, uint8_t eventIndex) {
+  KesselEvent event;
+  for (uint8_t index = 0; nextKesselEvent(sms, event); ++index) {
+    if (index == eventIndex && kesselIsAlarm(event.id)) return uint64_t{1} << index;
+  }
+  return 0;
+}
+
+void KesselRecentAlarms::add(const char *sms, uint32_t sequence, uint64_t acknowledged, bool showAcknowledged) {
+  const auto station = stationName(sms);
+  KesselEvent event;
+  for (uint8_t index = 0; nextKesselEvent(sms, event); ++index) {
+    const std::string_view id(event.id);
+    // TeleControl events for power restoration and end of backwater.
+    const std::string_view clears = id == "042" ? "019" : id == "083" ? "074" : "";
+    if (!station.empty() && !clears.empty()) {
+      for (size_t i = 0; i < count; ++i) {
+        auto &alarm = entries[i];
+        if (alarm.state == KesselAlarmState::AwaitingClear && alarm.station == station && alarm.event.id == clears) {
+          alarm.state = KesselAlarmState::Cleared;
+          alarm.clearedSequence = sequence;
+        }
+      }
+    }
+    if (!kesselIsAlarm(event.id) || bool(acknowledged & (uint64_t{1} << index)) != showAcknowledged) continue;
+    ++total;
+    if (count == limit) {
+      std::move(entries + 1, entries + count, entries);
+      --count;
+    }
+    const bool hasClearEvent = id == "019" || id == "074";
+    const auto state = hasClearEvent && !station.empty() ? KesselAlarmState::AwaitingClear : KesselAlarmState::Unknown;
+    entries[count++] = {event, station, sequence, 0, state, index};
+  }
 }

@@ -235,23 +235,17 @@ void webCallback(const char *elementId, const char *value) {
   // Logger
   if (strcmp(elementId, "cfg_logger_enable") == 0) {
     config.log.enable = EspStrUtil::stringToBool(value);
-  }
-  if (strcmp(elementId, "p10_logger_type") == 0) {
-    if (strtoul(value, NULL, 10) == 0) {
-      webSetLogType(SYSLOG);
-    } else {
-      webSetLogType(KESSELLOG);
-    }
+    setLogRecording(config.log.enable);
   }
   if (strcmp(elementId, "cfg_logger_level") == 0) {
     config.log.level = constrain(atoi(value), 1, 4);
-    clearLogBuffer(SYSLOG);
+    clearLogBuffer();
     setLogLevel(config.log.level);
   }
   if (strcmp(elementId, "cfg_logger_order") == 0) {
     config.log.order = !strcmp(value, "1") ? 1 : 0;
   }
   if (strcmp(elementId, "p10_log_clr_btn") == 0) {
-    webClearLog();
+    clearLogBuffer();
   }
 }

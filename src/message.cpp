@@ -16,8 +16,14 @@ static uint32_t heapSamples[HEAP_SAMPLE_COUNT];
 static int sampleIndex = 0;
 static const char *TAG = "MSG";           // LOG TAG
 esp_log_level_t logLevel = ESP_LOG_INFO;
-static s_logdata kmLog, sysLog;
+static struct {
+  int lastLine;
+  uint16_t count;
+  uint32_t revision;
+  char buffer[MAX_LOG_LINES][MAX_LOG_ENTRY];
+} sysLog;
 static portMUX_TYPE logMux = portMUX_INITIALIZER_UNLOCKED;
+static bool logRecording = true;
 // IDF may deliver prefix, body and newline in separate calls. Keep concurrent
 // tasks separate without allocations; excess unfinished lines are flushed.
 struct PendingLogLine {
@@ -28,33 +34,10 @@ struct PendingLogLine {
 };
 static PendingLogLine pendingLogLines[4];
 static unsigned nextPendingLogLine = 0;
-// Reserve the high cursor bit for the log source, so changing sources resets readers.
-static constexpr uint32_t LOG_REVISION_MASK = 0x7fffffffU;
-
 static muTimer checkHeapTimer = muTimer();
 static muTimer mainTimer = muTimer();           // timer for cyclic info
 
 
-
-/**
- * *******************************************************************
- * @brief   get LogBuffer
- * @param   typ
- * @return  s_logdata
- * *******************************************************************/
-s_logdata *getLogBuffer(e_logTyp typ) {
-  switch (typ) {
-  case SYSLOG:
-    return &sysLog;
-    break;
-  case KESSELLOG:
-    return &kmLog;
-    break;
-  default:
-    return NULL;
-    break;
-  }
-}
 
 /**
  * *******************************************************************
@@ -155,14 +138,12 @@ void setLogLevel(uint8_t level) {
  * *******************************************************************/
 // Called with logMux held. Only remove the numeric IDF timestamp immediately
 // after the severity, never parentheses in the tag or message body.
-static void storeLogLine(s_logdata &data, const char *message, const char *timestamp) {
-  if (&data == &sysLog) {
-    while (isspace(static_cast<unsigned char>(*message))) ++message;
-  }
+static void storeLogLine(const char *message, const char *timestamp) {
+  while (isspace(static_cast<unsigned char>(*message))) ++message;
   if (!*message) return;
   char cleaned[MAX_LOG_ENTRY];
   const char *suffix = nullptr;
-  if (&data == &sysLog && strchr("EWIDV", message[0]) && message[1] == ' ' && message[2] == '(') {
+  if (strchr("EWIDV", message[0]) && message[1] == ' ' && message[2] == '(') {
     const char *end = message + 3;
     while (isdigit(static_cast<unsigned char>(*end))) ++end;
     if (end > message + 3 && *end == ')' && end[1] == ' ') suffix = end + 1;
@@ -179,14 +160,18 @@ static void storeLogLine(s_logdata &data, const char *message, const char *times
   // Truncate the message deliberately at the existing entry limit.
   while (*message && length < sizeof(entry) - 1) entry[length++] = *message++;
   entry[length] = '\0';
-  memcpy(data.buffer[data.lastLine], entry, sizeof(entry));
-  data.lastLine = (data.lastLine + 1) % MAX_LOG_LINES;
-  if (data.count < MAX_LOG_LINES) ++data.count;
-  data.revision = (data.revision + 1) & LOG_REVISION_MASK;
+  memcpy(sysLog.buffer[sysLog.lastLine], entry, sizeof(entry));
+  sysLog.lastLine = (sysLog.lastLine + 1) % MAX_LOG_LINES;
+  if (sysLog.count < MAX_LOG_LINES) ++sysLog.count;
+  ++sysLog.revision;
 }
 
 static void captureLogFragment(const char *fragment, TaskHandle_t task, const char *timestamp) {
   portENTER_CRITICAL(&logMux);
+  if (!logRecording) {
+    portEXIT_CRITICAL(&logMux);
+    return;
+  }
   PendingLogLine *line = nullptr;
   for (auto &pending : pendingLogLines) {
     if (pending.task == task) { line = &pending; break; }
@@ -198,13 +183,13 @@ static void captureLogFragment(const char *fragment, TaskHandle_t task, const ch
   }
   if (!line) {
     line = &pendingLogLines[nextPendingLogLine++ % 4];
-    storeLogLine(sysLog, line->text, timestamp);
+    storeLogLine(line->text, timestamp);
     *line = PendingLogLine{};
   }
   line->task = task;
   for (const char *p = fragment; *p; ++p) {
     if (*p == '\n') {
-      storeLogLine(sysLog, line->text, timestamp);
+      storeLogLine(line->text, timestamp);
       line->length = 0;
       line->text[0] = '\0';
       line->escape = false;
@@ -254,59 +239,44 @@ int custom_vprintf(const char *format, va_list args) {
  * @param   none
  * @return  none
  * *******************************************************************/
-void clearLogBuffer(e_logTyp typ) {
-  s_logdata *data = getLogBuffer(typ);
-  if (!data) return;
+void clearLogBuffer() {
   portENTER_CRITICAL(&logMux);
-  if (typ == SYSLOG) {
+  for (auto &pending : pendingLogLines) pending = PendingLogLine{};
+  sysLog.lastLine = 0;
+  sysLog.count = 0;
+  ++sysLog.revision;
+  portEXIT_CRITICAL(&logMux);
+}
+
+void setLogRecording(bool enabled) {
+  portENTER_CRITICAL(&logMux);
+  logRecording = enabled;
+  if (!enabled) {
     for (auto &pending : pendingLogLines) pending = PendingLogLine{};
-  }
-  data->lastLine = 0;
-  data->count = 0;
-  data->revision = (data->revision + 1) & LOG_REVISION_MASK;
-  for (int i = 0; i < MAX_LOG_LINES; i++) {
-    memset(data->buffer[i], 0, sizeof(data->buffer[i]));
   }
   portEXIT_CRITICAL(&logMux);
 }
 
-uint32_t logRevision(e_logTyp typ) {
-  s_logdata *data = getLogBuffer(typ);
-  if (!data) return 0;
+uint32_t logRevision() {
   portENTER_CRITICAL(&logMux);
-  const uint32_t revision = data->revision | (static_cast<uint32_t>(typ) << 31);
+  const uint32_t revision = sysLog.revision;
   portEXIT_CRITICAL(&logMux);
   return revision;
 }
 
-void readLogBatch(e_logTyp typ, bool full, uint32_t cursor, LogBatch &batch) {
-  s_logdata *data = getLogBuffer(typ);
-  const uint32_t source = static_cast<uint32_t>(typ) << 31;
+void readLogBatch(bool full, uint32_t cursor, LogBatch &batch) {
   portENTER_CRITICAL(&logMux);
-  uint32_t remaining = (data->revision - (cursor & LOG_REVISION_MASK)) & LOG_REVISION_MASK;
-  batch.reset = full || (cursor & ~LOG_REVISION_MASK) != source || remaining > data->count;
-  if (batch.reset) remaining = data->count;
+  uint32_t remaining = sysLog.revision - cursor;
+  batch.reset = full || remaining > sysLog.count;
+  if (batch.reset) remaining = sysLog.count;
   batch.count = remaining < LOG_BATCH_LINES ? remaining : LOG_BATCH_LINES;
-  int index = (data->lastLine + MAX_LOG_LINES - remaining) % MAX_LOG_LINES;
+  int index = (sysLog.lastLine + MAX_LOG_LINES - remaining) % MAX_LOG_LINES;
   for (uint8_t i = 0; i < batch.count; ++i) {
-    memcpy(batch.entries[i], data->buffer[index], MAX_LOG_ENTRY);
+    memcpy(batch.entries[i], sysLog.buffer[index], MAX_LOG_ENTRY);
     index = (index + 1) % MAX_LOG_LINES;
   }
-  batch.cursor = source | ((data->revision - remaining + batch.count) & LOG_REVISION_MASK);
+  batch.cursor = sysLog.revision - remaining + batch.count;
   batch.more = remaining > batch.count;
-  portEXIT_CRITICAL(&logMux);
-}
-
-/**
- * *******************************************************************
- * @brief   add new entry to LogBuffer
- * *******************************************************************/
-void addLogBuffer(e_logTyp typ, const char *message) {
-  s_logdata *data = getLogBuffer(typ);
-  if (!data || !*message) return;
-  const char *timestamp = EspStrUtil::getDateTimeString();
-  portENTER_CRITICAL(&logMux);
-  storeLogLine(*data, message, timestamp);
   portEXIT_CRITICAL(&logMux);
 }
 

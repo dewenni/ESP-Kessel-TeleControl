@@ -4,6 +4,24 @@
     <h1 data-i18n="dashboard"></h1>
     <p>KESSEL Staufix FKA Comfort</p>
   </header>
+  <section id="p01_recent_alarms" aria-labelledby="p01_alarms_heading" hidden>
+    <div class="alarm-summary" id="p01_alarms_pending">
+      <div role="status" aria-atomic="true">
+        <h2 id="p01_alarms_heading"><span id="p01_alarm_total"></span> <span id="p01_alarm_label"></span></h2>
+        <p id="p01_alarm_note" data-i18n="kessel_alarm_status_note"></p>
+        <p id="p01_alarm_more" data-i18n="kessel_alarm_more" hidden></p>
+      </div>
+      <p class="is-error" id="p01_ack_failed" role="alert" data-i18n="kessel_ack_failed" hidden></p>
+      <div class="alarm-list" data-connection-required hidden></div>
+    </div>
+    <section class="alarm-section" id="p01_alarms_history" aria-labelledby="p01_history_heading" hidden>
+      <div class="alarm-section-heading">
+        <h2 id="p01_history_heading" data-i18n="kessel_alarm_history"></h2>
+        <span class="alarm-count"></span>
+      </div>
+      <div class="alarm-list"></div>
+    </section>
+  </section>
   <div class="information-grid">
     <article class="card">
       <h2 class="table-header" data-i18n="kessel_rs232"></h2>

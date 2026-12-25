@@ -11,6 +11,7 @@ struct KesselRecord {
   uint32_t receivedAt; // UTC epoch seconds, or 0 before the clock is set
   uint8_t pending;
   char text[KESSEL_SMS_SIZE];
+  uint64_t acknowledged; // One local acknowledgement bit per event in the SMS
 };
 
 void kesselSetup();
@@ -25,3 +26,4 @@ const KesselRecord *kesselRecord(uint32_t sequence);
 const KesselRecord *kesselNextPending(KesselDelivery destination);
 uint32_t kesselLatestSequence();
 bool kesselMarkDelivered(uint32_t sequence, KesselDelivery destination);
+bool kesselAcknowledge(uint32_t sequence, uint8_t eventIndex);

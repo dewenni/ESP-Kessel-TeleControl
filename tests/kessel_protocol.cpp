@@ -86,4 +86,60 @@ int main() {
   assert(std::string(field.id) == "072");
   assert(kesselIsAlarm(field.id));
   assert(!nextKesselEvent(cursor, field));
+
+  assert(!kesselHasAlarm(sms));
+  assert(!kesselHasAlarm("von: Wokwi E:999(Unbekannt)"));
+  assert(!kesselHasAlarm("von: Wokwi Testnachricht"));
+  assert(kesselHasAlarm("von: Wokwi E:004(Ak. Alarm quittiert)E:072(Motorfehler)"));
+
+  KesselRecentAlarms history;
+  history.add("von: Station A E:019(Netzausfall)E:072(Motorfehler)", 1);
+  history.add("von: Station A E:004(Ton quittiert)E:005(Fehler quittiert)", 2);
+  history.add("von: Station B E:042(Netzspannung wieder da)", 3);
+  history.add("E:042(Netzspannung wieder da)", 4);
+  assert(history.count == 2);
+  assert(history.entries[0].state == KesselAlarmState::AwaitingClear);
+  assert(history.entries[1].state == KesselAlarmState::Unknown);
+
+  history.add("von: Station A E:042(Netzspannung wieder da)E:074(Rueckstau)", 5);
+  assert(history.entries[0].state == KesselAlarmState::Cleared);
+  assert(history.entries[0].clearedSequence == 5);
+  assert(history.entries[2].state == KesselAlarmState::AwaitingClear);
+  history.add("von: Station A E:042(Netzspannung wieder da)E:083(Rueckstau beendet)E:074(Rueckstau)E:019(Netzausfall)", 6);
+  assert(history.entries[2].state == KesselAlarmState::Cleared);
+  assert(history.entries[2].clearedSequence == 6);
+  assert(history.entries[0].clearedSequence == 5);
+  assert(history.entries[3].state == KesselAlarmState::AwaitingClear);
+  assert(history.entries[4].state == KesselAlarmState::AwaitingClear);
+  assert(history.entries[4].clearedSequence == 0);
+  history.add("von: Station A E:133(Modemfehler)", 7);
+  assert(history.count == KesselRecentAlarms::limit);
+  assert(std::string(history.entries[0].event.id) == "072");
+  assert(history.entries[4].state == KesselAlarmState::Unknown);
+  assert(history.total == 6);
+
+  // Local acknowledgements are per event, even with repeated codes in a single SMS.
+  const char mixed[] = "von: A E:004(Ton)E:019(A)E:019(B)E:072(C)E:042(Netz)";
+  assert(!kesselAlarmBit(mixed, 0));
+  assert(!kesselAlarmBit(mixed, 4));
+  assert(!kesselAlarmBit(mixed, 255));
+  const uint64_t acknowledged = kesselAlarmBit(mixed, 2);
+  assert(acknowledged == 4);
+  KesselRecentAlarms open, seen;
+  open.add(mixed, 8, acknowledged);
+  seen.add(mixed, 8, acknowledged, true);
+  assert(open.total == 2 && seen.total == 1);
+  assert(open.entries[0].eventIndex == 1 && seen.entries[0].eventIndex == 2);
+  assert(open.entries[0].state == KesselAlarmState::Cleared);
+  assert(seen.entries[0].state == KesselAlarmState::Cleared);
+  assert(open.entries[1].eventIndex == 3 && open.entries[1].state == KesselAlarmState::Unknown);
+  for (uint32_t i = 9; i < 16; ++i) {
+    open.add("von: A E:072(Neu)", i);
+    seen.add("von: A E:072(Neu)", i, 0, true);
+  }
+  assert(open.total == 9 && open.count == 5 && open.entries[0].sequence == 11);
+  assert(seen.total == 1 && seen.entries[0].sequence == 8);
+  std::string packed;
+  for (size_t i = 0; i < 45; ++i) packed += "E:072()";
+  assert(kesselAlarmBit(packed.c_str(), 44) == (uint64_t{1} << 44));
 }

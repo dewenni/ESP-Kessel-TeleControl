@@ -1,0 +1,29 @@
+<!--SECTION-START-->
+<div id="tab8" class="tab-content information-page">
+  <header class="page-heading">
+    <h1 data-i18n="kessel_messages"></h1>
+  </header>
+  <div class="kessel-history-filter">
+    <label for="p08_history_filter" data-i18n="filter"></label>
+    <select id="p08_history_filter" data-ui-local>
+      <option value="all" data-i18n="kessel_all_messages"></option>
+      <option value="alarms" data-i18n="kessel_only_alarms"></option>
+    </select>
+  </div>
+  <article class="card kessel-alarm-card" id="p08_history">
+    <p id="p08_history_loading" data-i18n="kessel_history_loading" role="status" hidden></p>
+    <p id="p08_history_unavailable" data-i18n="kessel_history_unavailable" hidden></p>
+    <p id="p08_history_empty" data-i18n="kessel_history_empty" hidden></p>
+    <p id="p08_history_no_alarms" data-i18n="kessel_no_alarms" hidden></p>
+    <table id="p08_history_table" class="striped" hidden>
+      <thead>
+        <tr>
+          <th scope="col" data-i18n="kessel_received_at"></th>
+          <th scope="col" data-i18n="kessel_message"></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </article>
+</div>
+<!--SECTION-END-->

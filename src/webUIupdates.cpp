@@ -7,17 +7,18 @@
 #include <webUIupdates.h>
 
 namespace {
+constexpr uint32_t historyBatchSize = 4;
 muTimer systemTimer;
 JsonDocument jsonDoc;
 char tmpMessage[64];
 
-void receivedTime(JsonObject entry, const KesselRecord &record) {
+void receivedTime(JsonObject entry, const KesselRecord &record, const char *field = "time") {
   if (!record.receivedAt) return;
   const time_t time = record.receivedAt;
   tm local{};
   if (!localtime_r(&time, &local)) return;
   char value[24];
-  if (strftime(value, sizeof(value), "%Y-%m-%d %H:%M:%S", &local)) entry["time"] = value;
+  if (strftime(value, sizeof(value), "%Y-%m-%d %H:%M:%S", &local)) entry[field] = value;
 }
 
 void updateKesselMessages() {
@@ -34,18 +35,29 @@ void updateKesselMessages() {
     receivedTime(last, *record);
   }
 
+  doc["available"] = kesselStorageAvailable();
   JsonArray alarms = doc["alarms"].to<JsonArray>();
-  for (uint32_t offset = 0; offset < KESSEL_RECORD_LIMIT && offset < latest && alarms.size() < 12; ++offset) {
-    const auto *record = kesselRecord(latest - offset);
-    if (!record) continue;
-    const char *cursor = record->text;
-    KesselEvent event;
-    while (alarms.size() < 12 && nextKesselEvent(cursor, event)) {
-      if (!kesselIsAlarm(event.id)) continue;
+  const uint32_t count = latest < KESSEL_RECORD_LIMIT ? latest : KESSEL_RECORD_LIMIT;
+  for (bool acknowledged : {false, true}) {
+    KesselRecentAlarms recent;
+    for (uint32_t remaining = count; remaining > 0; --remaining) {
+      if (const auto *record = kesselRecord(latest - remaining + 1)) {
+        recent.add(record->text, record->sequence, record->acknowledged, acknowledged);
+      }
+    }
+    if (!acknowledged) doc["unacknowledged"] = recent.total;
+    for (size_t i = recent.count; i > 0; --i) {
+      const auto &alarm = recent.entries[i - 1];
       JsonObject entry = alarms.add<JsonObject>();
-      entry["id"] = event.id;
-      entry["text"] = String(event.text, event.length);
-      receivedTime(entry, *record);
+      entry["sequence"] = alarm.sequence;
+      entry["index"] = alarm.eventIndex;
+      entry["acknowledged"] = acknowledged;
+      entry["id"] = alarm.event.id;
+      entry["text"] = String(alarm.event.text, alarm.event.length);
+      entry["state"] = alarm.state == KesselAlarmState::AwaitingClear ? "pending"
+                       : alarm.state == KesselAlarmState::Cleared ? "cleared" : "unknown";
+      if (const auto *record = kesselRecord(alarm.sequence)) receivedTime(entry, *record);
+      if (const auto *record = kesselRecord(alarm.clearedSequence)) receivedTime(entry, *record, "clearedAt");
     }
   }
   if (!doc.overflowed()) webUI.wsUpdateWebJSON(doc);
@@ -202,6 +214,46 @@ void updateSystemInfoElementsStatic() {
 }
 
 } // namespace
+
+void webAcknowledgeAlarm(uint32_t clientId, const char *value) {
+  JsonDocument request;
+  if (deserializeJson(request, value) || !request["sequence"].is<uint32_t>() || !request["index"].is<uint8_t>() ||
+      !kesselAcknowledge(request["sequence"].as<uint32_t>(), request["index"].as<uint8_t>())) {
+    JsonDocument reply;
+    reply["type"] = "kesselAckFailed";
+    webUI.wsSendClient(clientId, reply);
+    return;
+  }
+  updateKesselMessages();
+}
+
+void webReadKesselHistory(uint32_t clientId, const char *value) {
+  JsonDocument request;
+  if (deserializeJson(request, value) || !request["request"].is<uint32_t>() || !request["before"].is<uint32_t>()) return;
+
+  const uint32_t latest = kesselLatestSequence();
+  const uint32_t oldest = latest >= KESSEL_RECORD_LIMIT ? latest - KESSEL_RECORD_LIMIT + 1 : 1;
+  const uint32_t before = request["before"];
+  uint32_t sequence = before && before <= latest ? before - 1 : latest;
+
+  JsonDocument reply;
+  reply["type"] = "kesselHistory";
+  reply["request"] = request["request"].as<uint32_t>();
+  reply["latest"] = latest;
+  reply["available"] = kesselStorageAvailable();
+  JsonArray entries = reply["entries"].to<JsonArray>();
+  for (uint32_t count = 0; count < historyBatchSize && sequence >= oldest; ++count, --sequence) {
+    const auto *record = kesselRecord(sequence);
+    if (!record) continue;
+    JsonObject entry = entries.add<JsonObject>();
+    entry["text"] = record->text;
+    entry["alarm"] = kesselHasAlarm(record->text);
+    receivedTime(entry, *record);
+  }
+
+  reply["next"] = sequence >= oldest ? sequence + 1 : 0;
+  webUI.wsSendClient(clientId, reply);
+}
 
 void updateAllElements() {
   webUI.wsUpdateWebLanguage(LANG::CODE[config.lang]);

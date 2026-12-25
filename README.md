@@ -4,9 +4,11 @@ ESP32-Erweiterung für die MODEM-Schnittstelle der **KESSEL Staufix FKA Comfort*
 
 ## Oberfläche
 
-- **Dashboard** zeigt den letzten erkannten AT-Kontakt und die zuletzt gespeicherte Meldung mit Station und Empfangszeit.
-- **Alarm** zeigt die letzten zwölf als Störung eingestuften Einträge aus dem Meldungsspeicher. Ein Eintrag beschreibt ein empfangenes Ereignis. Der aktuelle Zustand der Klappe lässt sich daraus allein nicht bestimmen.
-- **Logger** zeigt den laufenden Systemlog oder empfangene KESSEL-Meldungen. Das Leeren des Loggers betrifft den angezeigten RAM-Puffer.
+- **Dashboard** zählt die in der WebUI unquittierten Alarme in den letzten 24 gespeicherten SMS. Oben erscheinen die fünf neuesten unquittierten Alarme. Ältere rücken nach, sobald ein Eintrag quittiert wird. Darunter stehen die bis zu fünf neuesten quittierten Alarme, jeweils nach Empfang sortiert. Danach folgen Modemkontakt und letzte SMS.
+- **Quittieren** bestätigt ein einzelnes Ereignis auf dem ESP für alle Browser. Die Bestätigung bleibt beim Neustart erhalten, bis die zugehörige SMS überschrieben wird. Sie ändert weder die Comfort noch die Weiterleitung per MQTT oder Pushover. Bereits vorhandene SMS ohne lokale Quittierung gelten im Dashboard als unquittiert.
+- **Entwarnung** ist unabhängig von der Quittierung. Bei Netzausfall (019) und Rückstau (074) zeigt das Dashboard die erste passende Entwarnung (042 bzw. 083) derselben Station. Eine akustische Quittierung (004) oder eine allgemeine Quittiermeldung bestätigt hier keinen einzelnen Alarm. [KESSEL TeleControl, S. 3–4](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=3)
+- **Meldungen** zeigt die letzten 24 gespeicherten KESSEL-SMS im Wortlaut, auch nach einem Neustart. **Nur Alarme** zeigt alle SMS mit mindestens einem als Störung eingestuften Ereignis.
+- **Logger** zeigt den laufenden Systemlog. Die Aufzeichnung und das Leeren betreffen den Systemlog im RAM.
 - **System**, **Tools** und **Einstellungen** übernehmen das Design und die Bedienmuster aus Buderus und Jarolift. Die Tools enthalten lokale Firmware-Updates und Import, Export sowie Gerätesicherung der JSON-Konfiguration.
 - **WLAN**, **W5500**, **MQTT**, **Pushover** und **NTP** lassen sich in der WebUI konfigurieren.
 
@@ -32,12 +34,12 @@ Pushover verwendet wie Buderus App-Token, User Key, einen Filter und eine Testna
 
 ## Prüfstand
 
-Der Host-Test prüft die Bytefolgen des AT-Dialogs, das Auseinandernehmen von Sammelmeldungen sowie Speicherfehler, Abbruch, Überlänge und Timeout. Er verwendet keine Hardware.
+Der Host-Test prüft die Bytefolgen des AT-Dialogs, das Auseinandernehmen von Sammelmeldungen sowie Speicherfehler, Abbruch, Überlänge und Timeout. Er prüft auch die Zuordnung von Entwarnungen, einzelne Quittierungen in Sammelmeldungen und die Zählung über die fünf sichtbaren Alarme hinaus. Er verwendet keine Hardware.
 
     c++ -std=c++17 -Wall -Wextra -Werror -Iinclude src/kesselProtocol.cpp tests/kessel_protocol.cpp -o /tmp/kessel_protocol_test
     /tmp/kessel_protocol_test
 
-Am Gerät sind Baudratenwechsel, Wiederanlauf nach getrenntem Neustart beider Seiten, NVS-Speicherung, Pushover sowie der Dauerlauf mit der Comfort zu prüfen. Für die Diagnose von **Modem Err2** bzw. **RS232-Fehler** den Zeitversatz zwischen den Geräten vor dem Lauf feststellen. Auch WLAN, W5500 und MQTT sind mit der tatsächlichen Platine zu prüfen.
+Am Gerät sind Baudratenwechsel, Wiederanlauf nach getrenntem Neustart beider Seiten, NVS-Speicherung der Meldungen und Quittierungen über einen Neustart, Pushover sowie der Dauerlauf mit der Comfort zu prüfen. Für die Diagnose von **Modem Err2** bzw. **RS232-Fehler** den Zeitversatz zwischen den Geräten vor dem Lauf feststellen. Auch WLAN, W5500 und MQTT sind mit der tatsächlichen Platine zu prüfen.
 
 ## Wokwi in VS Code
 
@@ -47,6 +49,6 @@ Den Projektordner in VS Code als Workspace öffnen. Benötigt werden PlatformIO 
 
 Der Build erstellt das vollständige ESP32-S3-Flash-Image mit einer LittleFS-Testkonfiguration sowie die Firmware für die virtuelle Comfort auf einem ESP32-H2. Danach in der Befehlspalette **Wokwi: Start Simulator** wählen und den Simulator-Tab in VS Code sichtbar lassen. Die WebUI in einem separaten Browserfenster unter <http://kessel-fka.localhost:8180/> öffnen. Die Subdomain lässt EspWebUI den WebSocket zum simulierten Gerät aufbauen.
 
-Die virtuelle Comfort startet bei 9600 Baud, schaltet nach der Modemantwort auf 115200 Baud um und sendet drei Testmeldungen. Im Terminal **Wokwi Terminal: comfort** erscheint nach bestätigtem Empfang **Comfort: all 3 SMS accepted**. Im Dashboard erscheint zuletzt **E:019(Netzausfall)**. Unter **Alarm** erscheinen die Meldungen 019 und 072 und im Logger unter **KESSEL-Meldungen** auch die Sammelmeldung mit 000 und 004.
+Die virtuelle Comfort startet bei 9600 Baud, schaltet nach der Modemantwort auf 115200 Baud um und sendet fünf Testmeldungen. Im Terminal **Wokwi Terminal: comfort** erscheint nach bestätigtem Empfang **Comfort: all 5 SMS accepted**. Bei leerem Speicher zeigt das Dashboard zunächst drei unquittierte Alarme. Rückstau (074) hat bereits eine Entwarnung (083). Nach **Quittieren** beim Motorfehler (072) sinkt der Zähler auf zwei und der Motorfehler erscheint unter **Quittierte Alarme**. Unter **Meldungen** erscheint außerdem die Sammelmeldung mit 000 und 004. Mit **Nur Alarme** bleiben die SMS zu 019, 072 und 074 sichtbar.
 
 MQTT und Pushover sind in der Testkonfiguration zunächst deaktiviert. Für einen lokalen MQTT-Test ist **host.wokwi.internal** als Broker-Host voreingetragen. Der Testaufbau verwendet digitale UART-Signale. W5500 und der elektrische RS232-Anschluss bleiben Prüfungen am Gerät. [Wokwi-Konfiguration für mehrere Boards](https://docs.wokwi.com/vscode/project-config#multiple-boards)

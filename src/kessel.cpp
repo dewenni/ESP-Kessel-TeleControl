@@ -2,7 +2,6 @@
 #include <config.h>
 #include <driver/uart.h>
 #include <kessel.h>
-#include <message.h>
 #include <nvs.h>
 
 namespace {
@@ -38,11 +37,9 @@ bool storeSms(const char *text) {
   if (now >= clockMinimum && static_cast<uint64_t>(now) <= UINT32_MAX) record.receivedAt = now;
   snprintf(record.text, sizeof(record.text), "%s", text);
   if (config.mqtt.enable) record.pending |= KESSEL_MQTT;
-  if (config.pushover.enable) {
-    bool notify = config.pushover.filter != 0;
-    KesselEvent event;
-    while (!notify && nextKesselEvent(text, event)) notify = kesselIsAlarm(event.id);
-    if (notify) record.pending |= KESSEL_PUSHOVER;
+
+  if (config.pushover.enable && (config.pushover.filter != 0 || kesselHasAlarm(text))) {
+    record.pending |= KESSEL_PUSHOVER;
   }
 
   const size_t index = slot(record.sequence);
@@ -53,7 +50,6 @@ bool storeSms(const char *text) {
   }
   records[index] = record;
   lastSequence = record.sequence;
-  if (config.log.enable) addLogBuffer(KESSELLOG, record.text);
   return true;
 }
 
@@ -81,7 +77,11 @@ void kesselSetup() {
       size_t length = sizeof(record);
       const esp_err_t result = nvs_get_blob(storage, key, &record, &length);
       if (result == ESP_ERR_NVS_NOT_FOUND) continue;
-      if (result != ESP_OK || length != sizeof(record) || !record.sequence || slot(record.sequence) != i ||
+      // Original NVS records ended after text and three padding bytes.
+      constexpr size_t originalSize = 332;
+      static_assert(offsetof(KesselRecord, acknowledged) >= originalSize);
+      if (result != ESP_OK || (length != sizeof(record) && length != originalSize) ||
+          !record.sequence || slot(record.sequence) != i ||
           !memchr(record.text, 0, sizeof(record.text))) {
         ESP_LOGW(tag, "Unreadable SMS record in slot %u", static_cast<unsigned>(i));
         continue;
@@ -164,5 +164,19 @@ bool kesselMarkDelivered(uint32_t sequence, KesselDelivery destination) {
   const size_t index = slot(sequence);
   if (!writeRecord(index, delivered)) return false;
   records[index] = delivered;
+  return true;
+}
+
+bool kesselAcknowledge(uint32_t sequence, uint8_t eventIndex) {
+  const auto *record = kesselRecord(sequence);
+  if (!record) return false;
+  const uint64_t bit = kesselAlarmBit(record->text, eventIndex);
+  if (!bit) return false;
+  if (record->acknowledged & bit) return true;
+  KesselRecord updated = *record;
+  updated.acknowledged |= bit;
+  const size_t index = slot(sequence);
+  if (!writeRecord(index, updated)) return false;
+  records[index] = updated;
   return true;
 }

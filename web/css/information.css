@@ -7,6 +7,7 @@
   align-items: start;
   margin-bottom: 1rem;
 }
+#tab1 > .information-grid { align-items: stretch; }
 .information-page.heating-circuit, .information-page--compact { max-width: 64rem; }
 .information-page .card {
   min-width: 0;
@@ -40,7 +41,7 @@
 .tools-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
 .tools-actions > button, .tools-actions > input[type=submit] { width: auto; max-width: 100%; margin: 0; white-space: normal; }
 .information-page .tools progress { margin: 1rem 0 0; }
-.log-toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) max-content; gap: 0.75rem; align-items: end; margin-bottom: 1rem; }
+.log-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) max-content; gap: 0.75rem; align-items: end; margin-bottom: 1rem; }
 .log-toolbar > div { min-width: 0; }
 .log-toolbar [hidden] { display: none; }
 .log-toolbar label { display: block; font-size: 0.85rem; color: var(--ui-muted); margin-bottom: 0.4rem; }
@@ -152,7 +153,7 @@
 .footerBar.msgBar { transform: translateY(100%); }
 .footerBar.msgBar.visible { transform: translateY(0); }
 
-/* Alarm memory: an atomic received snapshot; only open entries need a badge. */
+/* KESSEL dashboard and message history */
 #tab8 { max-width: 76rem; }
 .alarm-summary { margin: 0 0 1.5rem; padding: 1.15rem 1.3rem; background: var(--ui-surface); border: 1px solid var(--ui-border); border-left: 4px solid var(--ui-target); border-radius: 0.75rem; }
 .alarm-summary.is-alarm { border-left-color: var(--pico-del-color); }
@@ -164,31 +165,33 @@
 .alarm-section-heading h2 { margin: 0; font-size: 1.05rem; font-weight: 500; }
 .alarm-count { padding: 0 0.5rem; border-radius: 1rem; background: var(--ui-rail); color: var(--ui-muted); font-size: 0.75rem; }
 .alarm-list { border: 1px solid var(--ui-border); border-radius: 0.75rem; overflow: hidden; background: var(--ui-surface); }
-.information-page .alarm-entry { display: grid; grid-template-columns: minmax(0, 1fr) 10rem 10rem; align-items: center; gap: 1rem; margin: 0; padding: 1.15rem 1.25rem; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.information-page .alarm-entry { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 11rem; align-items: center; gap: 1rem; margin: 0; padding: 1.15rem 1.25rem; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .alarm-entry + .alarm-entry { border-top: 1px solid var(--ui-border); }
 .alarm-identity, .alarm-date { min-width: 0; overflow-wrap: anywhere; }
 .alarm-entry h3 { margin: 0; font-size: 0.95rem; font-weight: 500; }
-.alarm-badge { display: block; color: var(--pico-del-color); font-size: 0.75rem; margin-bottom: 0.35rem; }
+.alarm-badge { display: block; color: var(--ui-accent); font-size: 0.8rem; margin-top: 0.25rem; }
 .alarm-date-label { display: block; color: var(--ui-muted); font-size: 0.75rem; margin-bottom: 0.25rem; }
 .alarm-date-value { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-.alarm-empty { padding: 1rem 1.25rem; margin: 0; border: 1px dashed var(--ui-border); border-radius: 0.65rem; color: var(--ui-muted); font-size: 0.85rem; }
-.alarm-originals { border-top: 1px solid var(--ui-border); padding-top: 1rem; margin-top: 1.5rem; }
-.alarm-originals summary { color: var(--ui-muted); font-size: 0.85rem; }
-.alarm-raw { font-size: 0.8rem; }
-.alarm-raw th { width: 7rem; font-weight: 400; }
-.alarm-raw td { text-align: left; }
+.alarm-summary.is-alarm #p01_alarm_total { color: var(--pico-del-color); }
+.alarm-summary .alarm-list { margin-top: 1rem; border: 0; border-radius: 0; }
+.alarm-summary .alarm-entry { grid-template-columns: minmax(0, 1fr) 11rem 11rem 9rem; border-top: 1px solid var(--ui-border); padding: 1rem 0; }
+.alarm-summary .alarm-entry:last-child { padding-bottom: 0; }
+.alarm-entry button { margin: 0; grid-column: -2; justify-self: end; width: auto; }
 .alarm-nav-label { position: relative; display: inline-block; }
 .has-active-alarm .alarm-nav-label::after { content: ""; position: absolute; left: calc(100% + 7px); top: 0.15em; width: 8px; height: 8px; border-radius: 50%; background: #e34d59; }
-@container (max-width: 700px) {
-  .information-page .alarm-entry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 760px) {
+  .information-page .alarm-entry { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
   .alarm-identity { grid-column: 1 / -1; }
+  .alarm-entry button { grid-column: 1 / -1; width: 100%; }
 }
 @container (max-width: 420px) {
-  .information-page .alarm-entry, .alarm-summary { padding: 1rem; }
-  .alarm-raw th { width: auto; }
+  .alarm-summary, .alarm-section .alarm-entry { padding: 1rem; }
 }
 
 .kessel-sms { white-space: pre-wrap; overflow-wrap: anywhere; }
 .kessel-alarm-card { overflow-x: auto; }
+#p08_history_table td:first-child { width: 33%; }
+.kessel-history-filter { max-width: 13rem; }
+#p08_history > p { margin: 0; }
 .kessel-alarm-card td:last-child { overflow-wrap: anywhere; }
 .tools-firmware .tools-update-methods { grid-template-columns: minmax(0, 1fr); }

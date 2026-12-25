@@ -63,6 +63,8 @@ void loop() {
   Serial0.println("Comfort: modem initialized at 115200 baud");
 
   static constexpr const char *messages[] = {
+    "von: Wokwi E:074(Rückstau erkannt)",
+    "von: Wokwi E:083(Rückstau beendet)",
     "von: Wokwi E:072(Motorfehler)",
     "von: Wokwi E:000(Klappe Handbetrieb)E:004(Ak. Alarm quittiert)",
     "von: Wokwi E:019(Netzausfall)",
@@ -77,7 +79,7 @@ void loop() {
     Serial0.print("Comfort: SMS accepted: ");
     Serial0.println(message);
   }
-  Serial0.println("Comfort: all 3 SMS accepted");
+  Serial0.printf("Comfort: all %u SMS accepted\n", static_cast<unsigned>(sizeof(messages) / sizeof(messages[0])));
   while (true) {
     delay(8000);
     if (!command("AT+CPIN?\r", "\r\n+CPIN: READY\r\nOK\r\n")) break;

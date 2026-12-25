@@ -87,19 +87,3 @@ function validateHost(input) {
     sendData(input.id, input.value);
   }
 }
-
-function initLogType() {
-  var typeSelect = document.getElementById("p10_logger_type");
-  changeLogType(typeSelect);
-}
-
-function changeLogType(selectElem) {
-  const systemLog = selectElem.value === "0";
-  document.getElementById("log_level_field").hidden = !systemLog;
-}
-window.addEventListener("webui:message", event => {
-  if (event.detail.type !== "loggerEntries") return;
-  const select = document.getElementById("p10_logger_type");
-  select.value = String(event.detail.source);
-  changeLogType(select);
-});

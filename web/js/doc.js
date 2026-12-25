@@ -3,7 +3,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initPageHeader();
   initMobileNavigation();
   initInformationPages();
-  initLogType();
   initMqttConnectionStatus();
   initWiFiApDialog();
   initWiFiSsidDialog();
@@ -37,6 +36,10 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 window.addEventListener("webui:message", ({ detail }) => {
+  if (detail.type === "kesselAckFailed") {
+    document.getElementById("p01_ack_failed").hidden = false;
+    return;
+  }
   if (detail.type !== "kesselMessages") return;
 
   const last = detail.last;
@@ -48,14 +51,77 @@ window.addEventListener("webui:message", ({ detail }) => {
     sms.textContent = last.text;
   }
 
-  const rows = detail.alarms.map(alarm => {
-    const row = document.createElement("tr");
-    for (const value of [alarm.time || "—", alarm.id, alarm.text]) {
-      row.insertCell().textContent = value;
-    }
-    return row;
-  });
-  document.getElementById("p08_alarms").replaceChildren(...rows);
-  document.getElementById("p08_alarm_table").hidden = rows.length === 0;
-  document.getElementById("p08_alarm_empty").hidden = rows.length > 0;
+  renderDashboardAlarms(detail);
 });
+
+function setAlarmLabel(element, key) {
+  element.dataset.i18n = key;
+  element.textContent = user_translations[key][document.documentElement.lang === "de" ? "de" : "en"];
+}
+
+function alarmDate(key, timestamp) {
+  const date = document.createElement("div");
+  date.className = "alarm-date";
+  const label = document.createElement("span");
+  label.className = "alarm-date-label";
+  setAlarmLabel(label, key);
+  const value = document.createElement("span");
+  value.className = "alarm-date-value";
+  value.textContent = timestamp || "—";
+  date.append(label, value);
+  return date;
+}
+
+function alarmRow(alarm) {
+  const row = document.createElement("article");
+  row.className = "alarm-entry";
+  const identity = document.createElement("div");
+  identity.className = "alarm-identity";
+  const title = document.createElement("h3");
+  title.textContent = [alarm.text, alarm.id].filter(Boolean).join(" · ");
+  identity.append(title);
+  if (alarm.state === "pending") {
+    const hint = document.createElement("span");
+    hint.className = "alarm-badge";
+    setAlarmLabel(hint, "kessel_alarm_pending");
+    identity.append(hint);
+  }
+  row.append(identity, alarmDate("kessel_alarm_received", alarm.time));
+  if (alarm.state === "cleared") row.append(alarmDate("kessel_alarm_cleared_at", alarm.clearedAt));
+  if (!alarm.acknowledged) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.uiLocal = "";
+    button.className = "outline";
+    setAlarmLabel(button, "kessel_ack");
+    button.addEventListener("click", () => {
+      document.getElementById("p01_ack_failed").hidden = true;
+      sendData("kessel_ack", JSON.stringify({sequence: alarm.sequence, index: alarm.index}));
+    });
+    row.append(button);
+  }
+  return row;
+}
+
+function renderDashboardAlarms({alarms, unacknowledged, available}) {
+  const summary = document.getElementById("p01_alarms_pending");
+  const pending = summary.querySelector(".alarm-list");
+  const history = document.getElementById("p01_alarms_history");
+  const open = alarms.filter(alarm => !alarm.acknowledged);
+  const acknowledged = alarms.filter(alarm => alarm.acknowledged);
+  const active = available && unacknowledged > 0;
+  summary.classList.toggle("is-alarm", active);
+  summary.classList.toggle("is-unknown", !available);
+  document.getElementById("p01_alarm_total").textContent = available ? unacknowledged : "";
+  setAlarmLabel(document.getElementById("p01_alarm_label"), !available ? "kessel_history_unavailable" :
+    unacknowledged === 1 ? "kessel_alarm_one" : "kessel_alarm_many");
+  document.getElementById("p01_alarm_note").hidden = !active;
+  document.getElementById("p01_alarm_more").hidden = !available || unacknowledged <= open.length;
+  pending.replaceChildren(...open.map(alarmRow));
+  pending.hidden = !available || !open.length;
+  history.querySelector(".alarm-list").replaceChildren(...acknowledged.map(alarmRow));
+  history.querySelector(".alarm-count").textContent = acknowledged.length;
+  history.hidden = !available || !acknowledged.length;
+  document.querySelectorAll('a[data-tab="tab1"]').forEach(link => link.classList.toggle("has-active-alarm", active));
+  document.getElementById("p01_recent_alarms").hidden = false;
+}

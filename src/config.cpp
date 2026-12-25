@@ -90,6 +90,7 @@ void configFinalCheck() {
 
   // set log level
   setLogLevel(config.log.level);
+  setLogRecording(config.log.enable);
 }
 
 /**
