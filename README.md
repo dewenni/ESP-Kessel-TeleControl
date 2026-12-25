@@ -1,9 +1,20 @@
-# ESP-Kessel-FKA
+# ESP-Kessel-TeleControl
 
-ESP32-Erweiterung für die MODEM-Schnittstelle der **KESSEL Staufix FKA Comfort**. Sie nimmt dort erzeugte SMS-Texte als Modem entgegen, speichert sie lokal und leitet sie bei Bedarf per MQTT und Pushover weiter. Über das Dashboard kann der ESP der Comfort auf ausdrückliche Anforderung eine Antwort-SMS zur Fehlerquittierung bereitstellen.
+Der ESP32 emuliert das TeleControl-Modem an der MODEM-Schnittstelle von KESSEL Comfort-Schaltgeräten. Er speichert die empfangenen SMS lokal und leitet sie bei Bedarf per MQTT und Pushover weiter. Über das Dashboard kann der ESP auf ausdrückliche Anforderung eine Antwort-SMS zur Fehlerquittierung bereitstellen.
+
+## Kompatibilität
+
+KESSEL bietet das [TeleControl-Modem 28792](https://www.kessel.de/produkte/artikeldetails/28792) für Comfort-Schaltgeräte mit 230 V und 400 V an. Für die ESP-Emulation sind der MODEM-Anschluss und ein kompatibler AT-Dialog entscheidend. Eine Modellauswahl ist nicht erforderlich.
+
+| Schaltgerät oder Schnittstelle | Stand der ESP-Emulation |
+| --- | --- |
+| Staufix FKA Comfort, 230 V | Referenzgerät. AT-Dialog und ausgehende SMS am Prüfstand aufgezeichnet. Der ESP-Dauerbetrieb und die Gerätequittierung sind noch zu prüfen. |
+| Weitere Comfort-Geräte mit TeleControl, 230 V oder 400 V | Mögliche Kandidaten, etwa bei [Hebeanlagen und Pumpstationen](https://www.kessel.de/fileadmin/Dokumente/Prospekte/EN/RZ_010-566_PumpTechnology_121421_Web.pdf#page=73). Geräte und Firmwarestände bisher ungetestet. |
+| [Connect Pro mit LTE-Modul 72300](https://www.kessel.de/produkte/artikeldetails/72300) | Andere Schnittstelle. Dafür ist keine Unterstützung implementiert. |
 
 ## Oberfläche
 
+- **Anlagenname** unter **Einstellungen → Gerät** bestimmt die Beschriftung im Dashboard. Ohne eigenen Namen erscheint **KESSEL Comfort**. Der Stationsname in den empfangenen SMS und die Zuordnung von Entwarnungen bleiben unverändert.
 - **Dashboard** zählt die in der WebUI unquittierten Alarme in den letzten 24 gespeicherten SMS. Oben erscheinen die fünf neuesten unquittierten Alarme. Ältere rücken nach, sobald ein Eintrag quittiert wird. Darunter stehen die bis zu fünf neuesten quittierten Alarme, jeweils nach Empfang sortiert. Danach folgen Modemkontakt und letzte SMS.
 - **Lokal bestätigen** bestätigt ein einzelnes Ereignis auf dem ESP für alle Browser. Die Bestätigung bleibt beim Neustart erhalten, bis die zugehörige SMS überschrieben wird. Sie ändert weder die Comfort noch die Weiterleitung per MQTT oder Pushover. Bereits vorhandene SMS ohne lokale Quittierung gelten im Dashboard als unquittiert.
 - **An der Comfort quittieren** stellt nach einer Rückfrage eine virtuelle Antwort-SMS für die Station bereit. Der Zähler für lokal zu bestätigende Meldungen bleibt davon unabhängig.
@@ -20,9 +31,27 @@ ESP32-Erweiterung für die MODEM-Schnittstelle der **KESSEL Staufix FKA Comfort*
 
 Die ESP32-Variante verwendet das PlatformIO-Boardprofil upesy_wroom. Die ESP32-S3-Variante verwendet esp32-s3-devkitc-1 mit 8 MB Flash und USB-CDC. EspWebUI erzeugt beim Build die WebUI aus dem Verzeichnis web. Die komprimierten Header und web/output sind lokale Build-Ausgaben.
 
-Beim ersten Start stellt der ESP den WLAN-AP **ESP-Kessel-FKA** bereit. Die WebUI ist unter **192.168.4.1** erreichbar. Der Setup-Zugang lautet **admin** / **kessel-setup!**. Netzwerk und gewünschten WebUI-Zugang einrichten und danach neu starten. Für W5500 werden die angeschlossenen SPI-, IRQ- und Reset-Pins in den GPIO-Einstellungen eingetragen. Der Betrieb ist auch mit W5500 als einzigem Netzwerkanschluss vorgesehen.
+Beim ersten Start stellt der ESP den WLAN-AP **ESP-Kessel-TeleControl** bereit. Die WebUI ist unter **192.168.4.1** erreichbar. Der Setup-Zugang lautet **admin** / **kessel-setup!**. Netzwerk und gewünschten WebUI-Zugang einrichten und danach neu starten. Für W5500 werden die angeschlossenen SPI-, IRQ- und Reset-Pins in den GPIO-Einstellungen eingetragen. Der Betrieb ist auch mit W5500 als einzigem Netzwerkanschluss vorgesehen.
 
-Für die Comfort wird ein RS232-Transceiver mit 3,3-V-Logikseite benötigt. Unter **Einstellungen → Gerät → GPIO** die tatsächlich angeschlossenen UART-Pins des gewählten Boards eintragen und neu starten. Die Firmware startet den KESSEL-UART nur mit gültigem Pinpaar. Boot- und Logausgaben laufen auf der separaten Konsole. Die Comfort muss für den getesteten Dialog auf **GSM-Modem** stehen und ein SMS-Ziel mit den gewünschten Meldungstypen haben. [KESSEL-Anschlussunterlagen](https://assets.kessel.de/man/orig/016-003_1379.pdf) · [KESSEL TeleControl](https://assets.kessel.de/man/orig/434-033e_2145.pdf)
+Der Standardhostname für WLAN und Ethernet lautet `ESP-Kessel-TeleControl`, das MQTT-Basistopic `esp-kessel-telecontrol`. Beim ersten Laden einer älteren Konfiguration ohne `kessel.name` ersetzt der ESP die bisherigen Standardwerte `ESP-Kessel-FKA` und `esp-kessel-fka` sowie deren Wokwi-Varianten. Eigene Hostnamen und Topics bleiben erhalten. Die gespeicherten SMS und lokalen Quittierungen bleiben im bisherigen Speicherformat.
+
+Für das Referenzgerät Staufix FKA Comfort wird ein RS232-Transceiver mit 3,3-V-Logikseite benötigt. Unter **Einstellungen → Gerät → GPIO** die tatsächlich angeschlossenen UART-Pins des gewählten Boards eintragen und neu starten. Die Firmware startet den KESSEL-UART nur mit gültigem Pinpaar. Boot- und Logausgaben laufen auf der separaten Konsole. Die Comfort muss für den getesteten Dialog auf **GSM-Modem** stehen und ein SMS-Ziel mit den gewünschten Meldungstypen haben. [KESSEL-Anschlussunterlagen](https://assets.kessel.de/man/orig/016-003_1379.pdf) · [KESSEL TeleControl](https://assets.kessel.de/man/orig/434-033e_2145.pdf)
+
+## Alarme und Hinweise
+
+Das Projekt stuft 77 der 127 unterschiedlichen [TeleControl-IDs](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=3) als Fehler oder Warnung ein. Das ist die Filterregel der Firmware. KESSEL beschreibt in der Tabelle Ereignisse für mehrere Gerätefamilien. ID 351 kommt dort zweimal vor.
+
+| Bereich | Als Alarm gewertete IDs |
+| --- | --- |
+| Versorgung, Temperatur, Watchdog, SDS, Phasen, Niveau und Logbuch | 019–022, 025, 027–028, 031, 039–041, 043 |
+| Pumpen und Motoren | 051–067 |
+| Rückstau und Klappe | 071–072, 074–075, 077 |
+| Sensorik | 091–097 |
+| SonicControl einschließlich Vorwarnungen | 113–120 |
+| Kommunikation und LoRa | 131–133, 152 |
+| Stellmotoren und Erweiterungen E1/E2 | 251–252, 301–322 |
+
+Alle weiteren und unbekannten IDs bleiben als Informationen sichtbar. Das gilt auch für Wartungstermine, manuelle Abbrüche, Pumpenstarts, Entwarnungen und Quittierungen. Die Regel gilt für Dashboard, Meldungsfilter, Pushover und das Feld `alarm` in MQTT. Sie wird auch auf gespeicherte Meldungen angewandt, ohne einen erneuten Versand auszulösen. Eine Alarm-ID allein sagt nichts über den aktuellen Zustand der Anlage aus.
 
 ## Meldungen und Weiterleitung
 
@@ -45,7 +74,7 @@ Die [KESSEL-Anleitung, Abschnitt 6 und Message-IDs](https://assets.kessel.de/man
 
 ## Prüfstand
 
-Der Host-Test prüft die Bytefolgen des AT-Dialogs, das Auseinandernehmen von Sammelmeldungen sowie Speicherfehler, Abbruch, Überlänge und Timeout. Er prüft auch die Zuordnung von Entwarnungen, einzelne Quittierungen in Sammelmeldungen und die Zählung über die fünf sichtbaren Alarme hinaus. Für die Antwort-SMS prüft er Text- und PDU-Ausgabe, Doppelklick, Zeitablauf, Stationswechsel, Übertragungsfehler und die getrennten Rückmeldungen 201 und 202. Er verwendet keine Hardware.
+Der Host-Test prüft die Alarmklassifizierung über die Gerätefamilien hinweg, die Bytefolgen des AT-Dialogs, das Auseinandernehmen von Sammelmeldungen sowie Speicherfehler, Abbruch, Überlänge und Timeout. Er prüft auch die Zuordnung von Entwarnungen, einzelne Quittierungen in Sammelmeldungen und die Zählung über die fünf sichtbaren Alarme hinaus. Für die Antwort-SMS prüft er Text- und PDU-Ausgabe, Doppelklick, Zeitablauf, Stationswechsel, Übertragungsfehler und die getrennten Rückmeldungen 201 und 202. Er verwendet keine Hardware.
 
     c++ -std=c++17 -Wall -Wextra -Werror -Iinclude src/kesselProtocol.cpp tests/kessel_protocol.cpp -o /tmp/kessel_protocol_test
     /tmp/kessel_protocol_test
@@ -58,7 +87,7 @@ Den Projektordner in VS Code als Workspace öffnen. Benötigt werden PlatformIO 
 
     pio run -e wokwi-esp32s3 -e wokwi-comfort
 
-Der Build erstellt das vollständige ESP32-S3-Flash-Image mit einer LittleFS-Testkonfiguration sowie die Firmware für die virtuelle Comfort auf einem ESP32-H2. Danach in der Befehlspalette **Wokwi: Start Simulator** wählen und den Simulator-Tab in VS Code sichtbar lassen. Die WebUI in einem separaten Browserfenster unter <http://kessel-fka.localhost:8180/> öffnen. Die Subdomain lässt EspWebUI den WebSocket zum simulierten Gerät aufbauen.
+Der Build erstellt das vollständige ESP32-S3-Flash-Image mit einer LittleFS-Testkonfiguration sowie die Firmware für die virtuelle Comfort auf einem ESP32-H2. Danach in der Befehlspalette **Wokwi: Start Simulator** wählen und den Simulator-Tab in VS Code sichtbar lassen. Die WebUI in einem separaten Browserfenster unter <http://kessel-telecontrol.localhost:8180/> öffnen. Die Subdomain lässt EspWebUI den WebSocket zum simulierten Gerät aufbauen.
 
 Die virtuelle Comfort startet bei 9600 Baud, schaltet nach der Modemantwort auf 115200 Baud um und sendet fünf Testmeldungen. Im Terminal **Wokwi Terminal: comfort** erscheint nach bestätigtem Empfang **Comfort: all 5 SMS accepted**. Bei leerem Speicher zeigt das Dashboard zunächst drei unquittierte Alarme. Rückstau (074) hat bereits eine Entwarnung (083). Nach **Lokal bestätigen** beim Motorfehler (072) sinkt der Zähler auf zwei und der Motorfehler erscheint unter **Lokal quittierte Alarme**. Unter **Meldungen** erscheint außerdem die Sammelmeldung mit 000 und 004. Mit **Nur Alarme** bleiben die SMS zu 019, 072 und 074 sichtbar.
 

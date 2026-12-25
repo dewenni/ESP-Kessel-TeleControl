@@ -3,6 +3,10 @@
 // --------------------------------------
 const user_translations = {
   help: {de: "Hilfe", en: "Help"},
+  kessel_name: {de: "Anlagenname", en: "Installation name"},
+  kessel_name_label: {de: "Name im Dashboard", en: "Dashboard name"},
+  kessel_name_note: {de: "Der Stationsname in den SMS bleibt unverändert.", en: "This leaves the station name in SMS messages unchanged."},
+  help_reference: {de: "Das Anschlussbeispiel bezieht sich auf die Staufix FKA Comfort (230 V). Für andere Geräte den jeweiligen KESSEL-Anschlussplan beachten.", en: "The wiring example refers to the Staufix FKA Comfort (230 V). For other units, refer to the corresponding KESSEL wiring diagram."},
   help_wiring: {de: "Anschluss", en: "Wiring"},
   help_settings: {de: "Einstellungen und Funktionstest", en: "Settings and function test"},
   help_codes: {de: "Message-IDs", en: "Message IDs"},
@@ -39,7 +43,7 @@ const user_translations = {
   help_event: {de: "Bedeutung", en: "Meaning"},
   help_none: {de: "Keine passenden Meldungen gefunden.", en: "No matching messages."},
   help_scope: {de: "Die Liste gilt für mehrere KESSEL-Steuerungen. Welche Meldungen auftreten, hängt von Gerät und Konfiguration ab.", en: "This list covers multiple KESSEL controllers. Available messages depend on the device and its configuration."},
-  help_special: {de: "Am Prüfstand meldete die Comfort den Handbetrieb der Klappe auch als 000. Im Installationsblatt steht dafür 080. Der ESP zeigt den empfangenen Code unverändert an.", en: "On the test bench the Comfort also reported manual flap operation as 000. The installation sheet lists 080. The ESP displays the code as received."},
+  help_special: {de: "Am Prüfstand meldete die Staufix FKA Comfort den Handbetrieb der Klappe auch als 000. Im Installationsblatt steht dafür 080. Der ESP zeigt den empfangenen Code unverändert an.", en: "On the test bench the Staufix FKA Comfort also reported manual flap operation as 000. The installation sheet lists 080. The ESP displays the code as received."},
   help_duplicate: {de: "KESSEL führt 351 zweimal auf. Der Meldungstext zeigt, ob die Automatik ein- oder ausgeschaltet wurde.", en: "KESSEL lists 351 twice. Check the message text to see whether automatic mode was enabled or disabled."},
   help_docs: {de: "Originalanleitungen", en: "Original manuals"},
   help_source: {de: "TeleControl · 434-033 · S. 2–4 (PDF)", en: "TeleControl · 434-033 · pp. 6–8 (PDF)"},

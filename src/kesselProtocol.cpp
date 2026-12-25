@@ -293,15 +293,19 @@ void kesselStation(const char *sms, char *station, size_t capacity) {
 }
 
 bool kesselIsAlarm(const char *id) {
-  // FKA-related faults and warnings from the TeleControl event list.
-  constexpr const char *alarms[] = {
-    "019", "020", "025", "031", "039", "040",
-    "071", "072", "074", "075", "077", "094", "133"
-  };
-  for (const char *alarm : alarms) {
-    if (strcmp(id, alarm) == 0) return true;
-  }
-  return false;
+  // Local fault and warning policy for TeleControl 434-033 (08/2024).
+  // Normal operations, acknowledgements and unknown IDs remain informational.
+  if (!id || !digit(id[0]) || !digit(id[1]) || !digit(id[2]) || id[3]) return false;
+  const int code = (id[0] - '0') * 100 + (id[1] - '0') * 10 + (id[2] - '0');
+  return (code >= 19 && code <= 22) || code == 25 || code == 27 || code == 28 ||
+         code == 31 || (code >= 39 && code <= 41) || code == 43 ||
+         (code >= 51 && code <= 67) ||                         // Pumps and motors
+         code == 71 || code == 72 || code == 74 || code == 75 || code == 77 ||
+         (code >= 91 && code <= 97) ||                         // Sensors
+         (code >= 113 && code <= 120) ||                       // SonicControl
+         (code >= 131 && code <= 133) || code == 152 ||         // Communications
+         code == 251 || code == 252 ||                         // Actuators
+         (code >= 301 && code <= 322);                         // Expansion units E1/E2
 }
 
 bool kesselHasAlarm(const char *sms) {

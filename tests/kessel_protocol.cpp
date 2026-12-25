@@ -115,8 +115,31 @@ static void testComfortAck() {
   assert(modem.ackState() == ComfortAck::Unavailable);
 }
 
+static void testTeleControlAlarms() {
+  // Include range edges and normal events from each device family.
+  for (const char *id : {"019", "021", "022", "025", "027", "028", "031", "039", "041", "043",
+                         "051", "062", "067", "071", "072", "074", "075", "077", "091", "094", "097",
+                         "113", "118", "120", "131", "132", "133", "152", "251", "252", "301", "311", "312", "322"}) {
+    assert(kesselIsAlarm(id));
+  }
+  for (const char *id : {"", "51", "05A", "0510", "000", "004", "005", "018", "023", "024", "026", "029",
+                         "030", "032", "038", "042", "044", "050", "068", "069", "073", "076", "078",
+                         "080", "083", "090", "098", "112", "121", "130", "134", "151", "153", "201", "202",
+                         "250", "253", "300", "323", "351", "999"}) {
+    assert(!kesselIsAlarm(id));
+  }
+  const char mixed[] = "von: Pumpstation E:069(Start)E:055(Overcurrent)E:312(E2)";
+  assert(kesselHasAlarm(mixed));
+  assert(!kesselAlarmBit(mixed, 0) && kesselAlarmBit(mixed, 1) == 2);
+  KesselRecentAlarms alarms;
+  alarms.add(mixed, 1, 2);
+  assert(alarms.total == 1 && std::string(alarms.entries[0].event.id) == "312");
+  assert(alarms.entries[0].state == KesselAlarmState::Unknown);
+}
+
 int main() {
   testComfortAck();
+  testTeleControlAlarms();
   KesselModem modem(writeReply, changeBaud, storeSms);
   modem.begin(tick);
   feed(modem, "AT\rATE0\rAT+IPR=0\r");

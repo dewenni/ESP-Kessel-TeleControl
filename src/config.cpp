@@ -135,7 +135,7 @@ void checkGPIO() {
     const size_t previous = count;
     if (!claim(config.kessel.rx, false) || !claim(config.kessel.tx, true)) {
       ESP_LOGE(TAG, "Invalid or conflicting KESSEL UART GPIOs");
-      config.kessel = {};
+      config.kessel.rx = config.kessel.tx = -1;
       count = previous;
     }
   }
@@ -203,6 +203,7 @@ bool configSaveToFile() {
   JsonDocument doc;
 
   doc["version"] = CFG_VERSION;
+  doc["kessel"]["name"] = config.kessel.name;
   doc["kessel"]["rx"] = config.kessel.rx;
   doc["kessel"]["tx"] = config.kessel.tx;
   doc["pushover"]["enable"] = config.pushover.enable;
@@ -389,6 +390,7 @@ void configLoadFromFile() {
     // Copy values from the JsonDocument to the Config structure
 
     config.version = doc["version"];
+    EspStrUtil::readJSONstring(config.kessel.name, sizeof(config.kessel.name), doc["kessel"]["name"] | "");
     loadCfg(config.kessel.rx, doc["kessel"]["rx"]);
     loadCfg(config.kessel.tx, doc["kessel"]["tx"]);
     loadCfg(config.pushover.enable, doc["pushover"]["enable"]);
@@ -510,10 +512,20 @@ void configLoadFromFile() {
     setupMode = true;
   }
 
-  if (!config.wifi.hostname[0]) snprintf(config.wifi.hostname, sizeof(config.wifi.hostname), "ESP-Kessel-FKA");
-  if (!config.eth.hostname[0]) snprintf(config.eth.hostname, sizeof(config.eth.hostname), "ESP-Kessel-FKA");
-  if (!config.mqtt.topic[0] || strpbrk(config.mqtt.topic, "+#")) {
-    snprintf(config.mqtt.topic, sizeof(config.mqtt.topic), "esp-kessel-fka");
+  // Older config files predate the optional dashboard name. Migrate only
+  // the original defaults, so manually chosen network settings survive.
+  const bool legacy = !error && doc["kessel"]["name"].isNull();
+  for (char *host : {config.wifi.hostname, config.eth.hostname}) {
+    if (!host[0] || (legacy && !strcasecmp(host, "ESP-Kessel-FKA"))) {
+      strcpy(host, KESSEL_HOSTNAME);
+    } else if (legacy && !strcasecmp(host, "ESP-Kessel-FKA-Wokwi")) {
+      strcpy(host, KESSEL_HOSTNAME "-Wokwi");
+    }
+  }
+  if (!config.mqtt.topic[0] || strpbrk(config.mqtt.topic, "+#") || (legacy && !strcmp(config.mqtt.topic, "esp-kessel-fka"))) {
+    strcpy(config.mqtt.topic, KESSEL_MQTT_TOPIC);
+  } else if (legacy && !strcmp(config.mqtt.topic, "esp-kessel-fka/simulation")) {
+    strcpy(config.mqtt.topic, KESSEL_MQTT_TOPIC "/simulation");
   }
   config.log.order = config.log.order == 1 ? 1 : 0;
   if (config.log.level < 1 || config.log.level > 4) config.log.level = 3;
@@ -522,10 +534,8 @@ void configLoadFromFile() {
   file.close();     // Close the file (Curiously, File's destructor doesn't close the file)
   configHashInit(); // init hash value
 
-  // save config if version is different
-  if (config.version != CFG_VERSION) {
-    configSaveToFile();
-    ESP_LOGI(TAG, "config file was updated from version %i to version: %i", config.version, CFG_VERSION);
+  if (legacy || config.version != CFG_VERSION) {
+    if (!configSaveToFile()) ESP_LOGE(TAG, "Failed to persist configuration migration");
   } else {
     ESP_LOGI(TAG, "config file version %i was successfully loaded", config.version);
   }

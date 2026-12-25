@@ -41,7 +41,7 @@ void webCallback(const char *elementId, const char *value) {
     }
   }
   if (strcmp(elementId, "cfg_wifi_hostname") == 0) {
-    snprintf(config.wifi.hostname, sizeof(config.wifi.hostname), "%s", value);
+    snprintf(config.wifi.hostname, sizeof(config.wifi.hostname), "%s", *value ? value : KESSEL_HOSTNAME);
   }
   if (strcmp(elementId, "cfg_wifi_ssid") == 0) {
     if (strcmp(config.wifi.ssid, value) != 0) {
@@ -77,7 +77,7 @@ void webCallback(const char *elementId, const char *value) {
     config.eth.enable = EspStrUtil::stringToBool(value);
   }
   if (strcmp(elementId, "cfg_eth_hostname") == 0) {
-    snprintf(config.eth.hostname, sizeof(config.eth.hostname), "%s", value);
+    snprintf(config.eth.hostname, sizeof(config.eth.hostname), "%s", *value ? value : KESSEL_HOSTNAME);
   }
   if (strcmp(elementId, "cfg_eth_gpio_sck") == 0) {
     config.eth.gpio_sck = strtoul(value, NULL, 10);
@@ -181,7 +181,7 @@ void webCallback(const char *elementId, const char *value) {
   }
   if (strcmp(elementId, "cfg_mqtt_topic") == 0) {
     if (strpbrk(value, "+#")) return;
-    snprintf(config.mqtt.topic, sizeof(config.mqtt.topic), "%s", *value ? value : "esp-kessel-fka");
+    snprintf(config.mqtt.topic, sizeof(config.mqtt.topic), "%s", *value ? value : KESSEL_MQTT_TOPIC);
   }
   if (strcmp(elementId, "cfg_mqtt_user") == 0) {
     snprintf(config.mqtt.user, sizeof(config.mqtt.user), "%s", value);
@@ -206,6 +206,9 @@ void webCallback(const char *elementId, const char *value) {
     if (config.pushover.enable && *value) pushoverTest(value);
   }
 
+  if (strcmp(elementId, "cfg_kessel_name") == 0) {
+    if (strlen(value) < sizeof(config.kessel.name)) strcpy(config.kessel.name, value);
+  }
   if (strcmp(elementId, "cfg_kessel_rx") == 0 || strcmp(elementId, "cfg_kessel_tx") == 0 ||
       strcmp(elementId, "cfg_gpio_led_wifi") == 0 || strcmp(elementId, "cfg_gpio_led_heartbeat") == 0) {
     char *end = nullptr;

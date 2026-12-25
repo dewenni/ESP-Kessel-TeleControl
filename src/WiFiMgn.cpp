@@ -187,8 +187,8 @@ void setupWiFi() {
     IPAddress gateway(192, 168, 4, 1);
     IPAddress subnet(255, 255, 255, 0);
     WiFi.softAPConfig(ip, gateway, subnet);
-    WiFi.softAP("ESP-Kessel-FKA");
-    ESP_LOGI(TAG, "WiFi Mode: AccessPoint SSID: ESP-Kessel-FKA / IP: http://192.168.4.1");
+    WiFi.softAP(KESSEL_HOSTNAME);
+    ESP_LOGI(TAG, "WiFi Mode: AccessPoint SSID: %s / IP: http://192.168.4.1", KESSEL_HOSTNAME);
 
   } else if (config.wifi.ssid[0]) {
     // setup callback function

@@ -438,7 +438,14 @@
         </section>
         <section id="p12_settings_device" class="settings-panel" data-settings-group="device" data-settings-label="settings_device">
           <h2 data-i18n="settings_device"></h2>
-<details name="settings-device" id="p12_gpio_section">
+          <details name="settings-device">
+            <summary data-i18n="kessel_name"></summary>
+            <label for="cfg_kessel_name" data-i18n="kessel_name_label"></label>
+            <input id="cfg_kessel_name" type="text" maxlength="40" placeholder="KESSEL Comfort" data-sync="p01_kessel_name" />
+            <small data-i18n="kessel_name_note"></small>
+          </details>
+          <hr />
+          <details name="settings-device" id="p12_gpio_section">
               <summary data-i18n="gpio"></summary>
               <br />
               <div class="info-box">

@@ -6,6 +6,9 @@ General Configuration
 --------------------------------------------------------------------------------*/
 #define VERSION "v0.1.0" // internal program version
 
+#define KESSEL_HOSTNAME "ESP-Kessel-TeleControl"
+#define KESSEL_MQTT_TOPIC "esp-kessel-telecontrol"
+
 #define WIFI_RECONNECT 30000 // Delay between wifi reconnection tries
 #define MQTT_RECONNECT 10000 // Delay between mqtt reconnection tries
 
@@ -19,7 +22,7 @@ General Configuration
 struct s_cfg_wifi {
   char ssid[128];
   char password[128];
-  char hostname[128] = "ESP-Kessel-FKA";
+  char hostname[128] = KESSEL_HOSTNAME;
   bool power_save = true;
   bool static_ip = false;
   char ipaddress[17];
@@ -31,7 +34,7 @@ struct s_cfg_wifi {
 
 struct s_cfg_eth {
   bool enable = false;
-  char hostname[128] = "ESP-Kessel-FKA";
+  char hostname[128] = KESSEL_HOSTNAME;
   bool static_ip = false;
   char ipaddress[17];
   char subnet[17];
@@ -52,7 +55,7 @@ struct s_cfg_mqtt {
   char server[128];
   char user[128];
   char password[128];
-  char topic[128] = "esp-kessel-fka";
+  char topic[128] = KESSEL_MQTT_TOPIC;
   uint16_t port = 1883;
 };
 
@@ -84,6 +87,7 @@ struct s_cfg_log {
 };
 
 struct s_cfg_kessel {
+  char name[128] = {};
   int rx = -1;
   int tx = -1;
 };

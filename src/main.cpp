@@ -40,7 +40,7 @@ static void handleArduinoOTA() {
     return;
   }
   bool allowed = serviceAccessEnabled();
-  const char *desiredHostname = config.wifi.hostname[0] ? config.wifi.hostname : "ESP-Kessel-FKA";
+  const char *desiredHostname = config.wifi.hostname[0] ? config.wifi.hostname : KESSEL_HOSTNAME;
   if (running && (!allowed || strcmp(password, servicePassword()) || strcmp(hostname, desiredHostname))) {
     ArduinoOTA.end();
     running = false;
