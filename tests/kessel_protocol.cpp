@@ -7,11 +7,12 @@
 namespace {
 std::vector<std::string> transcript;
 bool storageOK = true;
+bool writeOK = true;
 uint32_t tick = 0;
 
 bool writeReply(const char *text) {
   transcript.emplace_back(text);
-  return true;
+  return writeOK;
 }
 
 bool changeBaud(uint32_t baud) {
@@ -34,7 +35,88 @@ void expect(std::initializer_list<std::string> expected) {
 }
 }
 
+static void testComfortAck() {
+  KesselModem modem(writeReply, changeBaud, storeSms);
+  modem.begin(tick);
+  const auto sms = [&](const char *message, const char *number = "+49123") {
+    feed(modem, std::string("AT+CMGS=\"") + number + "\"\r" + message + "\032");
+    expect({"\r\n> ", message, "\r\n+CMGS: 1\r\n\r\nOK\r\n"});
+  };
+  assert(!modem.requestAck(tick));
+  sms("von: A E:072(Motor)", "invalid");
+  assert(!modem.requestAck(tick));
+  sms("E:072(Motor)");
+  assert(!modem.requestAck(tick));
+  sms("von: A E:072(Motor)");
+  assert(modem.ackState() == ComfortAck::Ready);
+  sms("von: A E:004(Ton)", "123");
+  assert(modem.requestAck(tick) && !modem.requestAck(tick));
+  feed(modem, "AT+CMGL=\"REC UNREAD\"\r");
+  assert(transcript.size() == 1);
+  assert(transcript[0].find("\r\n+CMGL: 1,\"REC UNREAD\",\"+49123\",,") == 0);
+  assert(transcript[0].find("\r\n1\r\n\r\nOK\r\n") != std::string::npos);
+  transcript.clear();
+  assert(modem.ackState() == ComfortAck::Sent && !modem.requestAck(tick));
+  feed(modem, "AT+CMGL=0\rAT+CMGL=4\rAT+CMGD=1\r");
+  expect({"\r\nOK\r\n", "\r\nOK\r\n", "\r\nOK\r\n"});
+  sms("von: B E:202(Andere Station)");
+  sms("von: A E:004(Ton)E:005(Fehler)E:042(Netz)");
+  assert(modem.ackState() == ComfortAck::Sent);
+  sms("von: A E:201(Ton)");
+  assert(modem.ackState() == ComfortAck::ToneOnly);
+  storageOK = false;
+  feed(modem, "AT+CMGS=\"0\"\rvon: A E:202(Fehler)\032");
+  expect({"\r\n> ", "von: A E:202(Fehler)", "\r\n+CMS ERROR: 500\r\n"});
+  storageOK = true;
+  assert(modem.ackState() == ComfortAck::ToneOnly);
+  sms("von: A E:202(Fehler)");
+  assert(modem.ackState() == ComfortAck::Confirmed && !modem.requestAck(tick));
+
+  sms("von: A E:072(Motor)");
+  assert(modem.requestAck(tick));
+  sms("von: B E:004(Andere Station)");
+  assert(modem.ackState() == ComfortAck::Unavailable);
+  sms("von: A E:072(Motor)");
+  assert(modem.requestAck(tick));
+  sms("von: B E:019(Netz)");
+  feed(modem, "AT+CMGL\r");
+  expect({"\r\nOK\r\n"});
+  assert(modem.ackState() == ComfortAck::Ready && std::string(modem.ackStation()) == "B");
+  assert(modem.requestAck(tick));
+  tick += 120000;
+  feed(modem, "AT+CMGL=0\r");
+  expect({"\r\nOK\r\n"});
+  assert(modem.ackState() == ComfortAck::Expired);
+  assert(modem.requestAck(tick));
+  feed(modem, "AT+CMGF=0\rAT+CMGL=4\r");
+  assert(transcript.size() == 2 && transcript[0] == "\r\nOK\r\n");
+  const std::string prefix = "\r\n+CMGL: 1,0,,17\r\n000405919421F30000";
+  assert(transcript[1].find(prefix) == 0);
+  assert(transcript[1].substr(prefix.size() + 14) == "0131\r\n\r\nOK\r\n");
+  transcript.clear();
+  tick += 120000;
+  feed(modem, "AT+CMGF=1\r");
+  expect({"\r\nOK\r\n"});
+  modem.cyclic(tick);
+  assert(modem.ackState() == ComfortAck::Unconfirmed);
+  sms("von: B E:202(Spaet)");
+  assert(modem.ackState() == ComfortAck::Unconfirmed);
+  assert(modem.requestAck(tick));
+  writeOK = false;
+  feed(modem, "AT+CMGL=0\r");
+  writeOK = true;
+  assert(modem.ackState() == ComfortAck::Failed);
+  transcript.clear();
+  feed(modem, "AT+CMGL=0\r");
+  expect({"\r\nOK\r\n"});
+  assert(modem.requestAck(tick));
+  feed(modem, "AT+IPR=0\rAT+CMGF=1\rAT+CMGL=0\r");
+  expect({"\r\nOK\r\n","115200","\r\nOK\r\n","\r\nOK\r\n"});
+  assert(modem.ackState() == ComfortAck::Unavailable);
+}
+
 int main() {
+  testComfortAck();
   KesselModem modem(writeReply, changeBaud, storeSms);
   modem.begin(tick);
   feed(modem, "AT\rATE0\rAT+IPR=0\r");

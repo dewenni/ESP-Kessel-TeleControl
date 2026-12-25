@@ -177,6 +177,7 @@ void webUICyclic() {
       break;
     }
     if (strcmp(msg.elementID, "logger_read") == 0) webReadLogBatch(msg.clientId, msg.value);
+    else if (strcmp(msg.elementID, "kessel_comfort_ack") == 0) webRequestComfortAck(msg.clientId, msg.value);
     else if (strcmp(msg.elementID, "kessel_ack") == 0) webAcknowledgeAlarm(msg.clientId, msg.value);
     else if (strcmp(msg.elementID, "kessel_history") == 0) webReadKesselHistory(msg.clientId, msg.value);
     else if (strcmp(msg.elementID, "crash_diagnostics") == 0) crashDiagnosticsReply(msg.clientId, msg.value);

@@ -11,6 +11,14 @@
         <p id="p01_alarm_note" data-i18n="kessel_alarm_status_note"></p>
         <p id="p01_alarm_more" data-i18n="kessel_alarm_more" hidden></p>
       </div>
+      <div id="p01_comfort" data-connection-required hidden>
+        <div role="status" aria-atomic="true">
+          <strong id="p01_comfort_station"></strong>
+          <p id="p01_comfort_status"></p>
+        </div>
+        <button type="button" id="p01_comfort_ack" data-ui-local data-i18n="comfort_ack" hidden></button>
+      </div>
+      <p class="is-error" id="p01_comfort_error" role="alert" data-i18n="comfort_rejected" hidden></p>
       <p class="is-error" id="p01_ack_failed" role="alert" data-i18n="kessel_ack_failed" hidden></p>
       <div class="alarm-list" data-connection-required hidden></div>
     </div>

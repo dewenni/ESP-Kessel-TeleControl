@@ -7,6 +7,18 @@ document.addEventListener("DOMContentLoaded", () => {
   initWiFiApDialog();
   initWiFiSsidDialog();
 
+  const comfortButton = document.getElementById("p01_comfort_ack");
+  comfortButton.addEventListener("click", () => {
+    const sequence = Number(comfortButton.dataset.sequence);
+    const station = document.getElementById("p01_comfort_station").textContent;
+    const prompt = user_translations.comfort_confirm[document.documentElement.lang === "de" ? "de" : "en"];
+    if (!sequence || !window.confirm(station + "\n\n" + prompt)) return;
+    if (typeof ws === "undefined" || ws?.readyState !== WebSocket.OPEN) return;
+    document.getElementById("p01_comfort_error").hidden = true;
+    comfortButton.disabled = true;
+    sendData("kessel_comfort_ack", JSON.stringify({sequence}));
+  });
+
   document.getElementById("p00_version").addEventListener("click", () => {
     document.querySelector('.sidebar a[data-tab="tab11"]').click();
   });
@@ -36,6 +48,11 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 window.addEventListener("webui:message", ({ detail }) => {
+  if (detail.type === "comfortAckRejected") {
+    document.getElementById("p01_comfort_error").hidden = false;
+    document.getElementById("p01_comfort_ack").disabled = false;
+    return;
+  }
   if (detail.type === "kesselAckFailed") {
     document.getElementById("p01_ack_failed").hidden = false;
     return;
@@ -51,12 +68,38 @@ window.addEventListener("webui:message", ({ detail }) => {
     sms.textContent = last.text;
   }
 
+  renderComfortAck(detail);
   renderDashboardAlarms(detail);
 });
 
 function setAlarmLabel(element, key) {
   element.dataset.i18n = key;
   element.textContent = user_translations[key][document.documentElement.lang === "de" ? "de" : "en"];
+}
+
+function renderComfortAck({comfortAck, comfortStation, canRequestAck, last, unacknowledged}) {
+  const panel = document.getElementById("p01_comfort");
+  const button = document.getElementById("p01_comfort_ack");
+  const status = document.getElementById("p01_comfort_status");
+  panel.hidden = !comfortStation && !unacknowledged;
+  document.getElementById("p01_comfort_station").textContent = comfortStation || "";
+  button.hidden = !canRequestAck || !last?.sequence;
+  button.disabled = false;
+  button.dataset.sequence = last?.sequence || "";
+  status.className = comfortAck === "confirmed" ? "is-connected" :
+    ["queued", "sent", "tone"].includes(comfortAck) ? "is-active" :
+    ["failed", "expired", "unconfirmed"].includes(comfortAck) ? "is-error" : "";
+  switch (comfortAck) {
+    case "ready": setAlarmLabel(status, "comfort_ready"); break;
+    case "queued": setAlarmLabel(status, "comfort_queued"); break;
+    case "sent": setAlarmLabel(status, "comfort_sent"); break;
+    case "tone": setAlarmLabel(status, "comfort_tone"); break;
+    case "confirmed": setAlarmLabel(status, "comfort_confirmed"); break;
+    case "expired": setAlarmLabel(status, "comfort_expired"); break;
+    case "unconfirmed": setAlarmLabel(status, "comfort_unconfirmed"); break;
+    case "failed": setAlarmLabel(status, "comfort_failed"); break;
+    default: setAlarmLabel(status, "comfort_unavailable");
+  }
 }
 
 function alarmDate(key, timestamp) {

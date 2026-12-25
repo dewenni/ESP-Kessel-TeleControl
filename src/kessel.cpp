@@ -180,3 +180,7 @@ bool kesselAcknowledge(uint32_t sequence, uint8_t eventIndex) {
   records[index] = updated;
   return true;
 }
+
+bool kesselRequestComfortAck(uint32_t sequence) {
+  return uartActive && storageOpen && sequence && sequence == lastSequence && modem.requestAck(millis());
+}

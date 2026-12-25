@@ -6,6 +6,8 @@
 
 constexpr size_t KESSEL_SMS_SIZE = 320;
 
+enum class ComfortAck { Unavailable, Ready, Queued, Sent, ToneOnly, Confirmed, Expired, Unconfirmed, Failed };
+
 class KesselModem {
 public:
   KesselModem(bool (*writeReply)(const char *), bool (*changeBaud)(uint32_t), bool (*saveSms)(const char *));
@@ -13,6 +15,10 @@ public:
   void receive(uint8_t byte, uint32_t now);
   void cyclic(uint32_t now);
   void discardFrame();
+  bool requestAck(uint32_t now);
+  ComfortAck ackState() const { return ack; }
+  const char *ackStation() const { return station; }
+  bool canRequestAck() const;
   bool hasTraffic() const { return heardCommand; }
   uint32_t lastTraffic() const { return lastCommand; }
   uint32_t baudrate() const { return baud; }
@@ -35,6 +41,17 @@ private:
   uint32_t baud = 9600;
   uint32_t errorCount = 0;
 
+  // Only RAM holds the reply address and one outstanding virtual SMS.
+  char destination[22]{};
+  char sender[22]{};
+  char station[65]{};
+  ComfortAck ack = ComfortAck::Unavailable;
+  uint32_t ackSince = 0;
+  bool inboxRead = false;
+  void observeSms(const char *text, uint32_t now);
+  void resetAck();
+  void expireAck(uint32_t now);
+  void listSms(uint32_t now);
   void command(uint32_t now);
   void clearFrame();
 };

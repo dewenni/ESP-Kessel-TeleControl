@@ -1,11 +1,12 @@
 # ESP-Kessel-FKA
 
-ESP32-Erweiterung für die MODEM-Schnittstelle der **KESSEL Staufix FKA Comfort**. Sie nimmt dort erzeugte SMS-Texte als Modem entgegen, speichert sie lokal und leitet sie bei Bedarf per MQTT und Pushover weiter. Die Funktionen und der lokale Alarm der Comfort arbeiten unabhängig davon weiter.
+ESP32-Erweiterung für die MODEM-Schnittstelle der **KESSEL Staufix FKA Comfort**. Sie nimmt dort erzeugte SMS-Texte als Modem entgegen, speichert sie lokal und leitet sie bei Bedarf per MQTT und Pushover weiter. Über das Dashboard kann der ESP der Comfort auf ausdrückliche Anforderung eine Antwort-SMS zur Fehlerquittierung bereitstellen.
 
 ## Oberfläche
 
 - **Dashboard** zählt die in der WebUI unquittierten Alarme in den letzten 24 gespeicherten SMS. Oben erscheinen die fünf neuesten unquittierten Alarme. Ältere rücken nach, sobald ein Eintrag quittiert wird. Darunter stehen die bis zu fünf neuesten quittierten Alarme, jeweils nach Empfang sortiert. Danach folgen Modemkontakt und letzte SMS.
-- **Quittieren** bestätigt ein einzelnes Ereignis auf dem ESP für alle Browser. Die Bestätigung bleibt beim Neustart erhalten, bis die zugehörige SMS überschrieben wird. Sie ändert weder die Comfort noch die Weiterleitung per MQTT oder Pushover. Bereits vorhandene SMS ohne lokale Quittierung gelten im Dashboard als unquittiert.
+- **Lokal bestätigen** bestätigt ein einzelnes Ereignis auf dem ESP für alle Browser. Die Bestätigung bleibt beim Neustart erhalten, bis die zugehörige SMS überschrieben wird. Sie ändert weder die Comfort noch die Weiterleitung per MQTT oder Pushover. Bereits vorhandene SMS ohne lokale Quittierung gelten im Dashboard als unquittiert.
+- **An der Comfort quittieren** stellt nach einer Rückfrage eine virtuelle Antwort-SMS für die Station bereit. Der Zähler für lokal zu bestätigende Meldungen bleibt davon unabhängig.
 - **Entwarnung** ist unabhängig von der Quittierung. Bei Netzausfall (019) und Rückstau (074) zeigt das Dashboard die erste passende Entwarnung (042 bzw. 083) derselben Station. Eine akustische Quittierung (004) oder eine allgemeine Quittiermeldung bestätigt hier keinen einzelnen Alarm. [KESSEL TeleControl, S. 3–4](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=3)
 - **Meldungen** zeigt die letzten 24 gespeicherten KESSEL-SMS im Wortlaut, auch nach einem Neustart. **Nur Alarme** zeigt alle SMS mit mindestens einem als Störung eingestuften Ereignis.
 - **Logger** zeigt den laufenden Systemlog. Die Aufzeichnung und das Leeren betreffen den Systemlog im RAM.
@@ -32,14 +33,23 @@ MQTT publiziert pro SMS eine JSON-Nachricht auf dem eingestellten Basistopic mit
 
 Pushover verwendet wie Buderus App-Token, User Key, einen Filter und eine Testnachricht. Der Versand läuft per HTTPS und benötigt eine gültige ESP-Uhr, üblicherweise über NTP. Die Auswahl **Alarm + Info** leitet auch Meldungen mit unbekanntem Code oder ohne Ereignisfeld weiter. [Pushover Message API](https://pushover.net/api)
 
+## Fehler an der Comfort quittieren
+
+Die [KESSEL-Anleitung, Abschnitt 6 und Message-IDs](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=3) beschreibt die Fehlerquittierung durch eine Antwort-SMS. Im Dashboard die Station prüfen und **An der Comfort quittieren** bestätigen. Die SMS enthält keine Auswahl eines einzelnen Fehlers. Welche Fehler die jeweilige Comfort damit quittiert, muss am Gerät geprüft werden. Der Zugang zur WebUI erlaubt auch diesen Bedienvorgang. Für den Betrieb die WebUI-Anmeldung aktivieren.
+
+1. Der ESP übernimmt die Zielnummer der letzten erfolgreich gespeicherten Alarm-SMS als Absender der virtuellen Antwort. Er hält die Nummer und den Auftrag nur im RAM. Nach einem Neustart oder einer neuen Modemsitzung ist dafür wieder eine Alarm-SMS mit Stationsname und gültigem Ziel erforderlich.
+2. **Quittierung angefordert** bedeutet, dass eine Antwort bereitliegt. Beim nächsten passenden `AT+CMGL` gibt der ESP sie einmalig als ungelesene SMS mit Inhalt `1` aus. Die Aufzeichnungen zeigen Abfragen im Abstand von etwa einer Minute, die Parameter waren ausgeblendet. Unterstützt sind Text- und PDU-Modus nach [TS 27.005](https://www.etsi.org/deliver/etsi_ts/127000_127099/127005/17.00.00_60/ts_127005v170000p.pdf#page=47). Das [SMS-DELIVER-Format](https://www.etsi.org/deliver/etsi_ts/123000_123099/123040/15.03.00_60/ts_123040v150300p.pdf#page=51) im PDU-Modus erfordert eine gültige ESP-Uhr.
+3. **Antwort-SMS übertragen** bestätigt die Ausgabe auf der seriellen Schnittstelle. Der ESP wartet auf eine neue Meldung derselben Station. **201** bestätigt nur den akustischen Alarm. **202** meldet eine Fehlerquittierung per SMS. Die Ursache kann weiter bestehen. Der ESP ordnet die Rückmeldung keinem einzelnen Alarm zu.
+4. Abholung und Rückmeldung haben jeweils zwei Minuten Zeit. Es gibt keine automatische Wiederholung. Eine neue Alarm-SMS ersetzt den bisherigen Vorgang. Ein Stationswechsel vor der Abholung verwirft die ausstehende Antwort. Bei ausbleibender Bestätigung zuerst den Zustand an der Comfort prüfen. Empfangene Rückmeldungen stehen wie andere SMS unter **Meldungen**.
+
 ## Prüfstand
 
-Der Host-Test prüft die Bytefolgen des AT-Dialogs, das Auseinandernehmen von Sammelmeldungen sowie Speicherfehler, Abbruch, Überlänge und Timeout. Er prüft auch die Zuordnung von Entwarnungen, einzelne Quittierungen in Sammelmeldungen und die Zählung über die fünf sichtbaren Alarme hinaus. Er verwendet keine Hardware.
+Der Host-Test prüft die Bytefolgen des AT-Dialogs, das Auseinandernehmen von Sammelmeldungen sowie Speicherfehler, Abbruch, Überlänge und Timeout. Er prüft auch die Zuordnung von Entwarnungen, einzelne Quittierungen in Sammelmeldungen und die Zählung über die fünf sichtbaren Alarme hinaus. Für die Antwort-SMS prüft er Text- und PDU-Ausgabe, Doppelklick, Zeitablauf, Stationswechsel, Übertragungsfehler und die getrennten Rückmeldungen 201 und 202. Er verwendet keine Hardware.
 
     c++ -std=c++17 -Wall -Wextra -Werror -Iinclude src/kesselProtocol.cpp tests/kessel_protocol.cpp -o /tmp/kessel_protocol_test
     /tmp/kessel_protocol_test
 
-Am Gerät sind Baudratenwechsel, Wiederanlauf nach getrenntem Neustart beider Seiten, NVS-Speicherung der Meldungen und Quittierungen über einen Neustart, Pushover sowie der Dauerlauf mit der Comfort zu prüfen. Für die Diagnose von **Modem Err2** bzw. **RS232-Fehler** den Zeitversatz zwischen den Geräten vor dem Lauf feststellen. Auch WLAN, W5500 und MQTT sind mit der tatsächlichen Platine zu prüfen.
+Am Prüfstand mit der echten Comfort prüfen, welche Abfrage und welches Antwortformat sie verwendet, ob sie den Absender akzeptiert und welche Rückmeldungen bei einem oder mehreren Fehlern tatsächlich eintreffen. Am Gerät sind Baudratenwechsel, Wiederanlauf nach getrenntem Neustart beider Seiten, NVS-Speicherung der Meldungen und Quittierungen über einen Neustart, Pushover sowie der Dauerlauf mit der Comfort zu prüfen. Für die Diagnose von **Modem Err2** bzw. **RS232-Fehler** den Zeitversatz zwischen den Geräten vor dem Lauf feststellen. Auch WLAN, W5500 und MQTT sind mit der tatsächlichen Platine zu prüfen.
 
 ## Wokwi in VS Code
 
@@ -49,6 +59,8 @@ Den Projektordner in VS Code als Workspace öffnen. Benötigt werden PlatformIO 
 
 Der Build erstellt das vollständige ESP32-S3-Flash-Image mit einer LittleFS-Testkonfiguration sowie die Firmware für die virtuelle Comfort auf einem ESP32-H2. Danach in der Befehlspalette **Wokwi: Start Simulator** wählen und den Simulator-Tab in VS Code sichtbar lassen. Die WebUI in einem separaten Browserfenster unter <http://kessel-fka.localhost:8180/> öffnen. Die Subdomain lässt EspWebUI den WebSocket zum simulierten Gerät aufbauen.
 
-Die virtuelle Comfort startet bei 9600 Baud, schaltet nach der Modemantwort auf 115200 Baud um und sendet fünf Testmeldungen. Im Terminal **Wokwi Terminal: comfort** erscheint nach bestätigtem Empfang **Comfort: all 5 SMS accepted**. Bei leerem Speicher zeigt das Dashboard zunächst drei unquittierte Alarme. Rückstau (074) hat bereits eine Entwarnung (083). Nach **Quittieren** beim Motorfehler (072) sinkt der Zähler auf zwei und der Motorfehler erscheint unter **Quittierte Alarme**. Unter **Meldungen** erscheint außerdem die Sammelmeldung mit 000 und 004. Mit **Nur Alarme** bleiben die SMS zu 019, 072 und 074 sichtbar.
+Die virtuelle Comfort startet bei 9600 Baud, schaltet nach der Modemantwort auf 115200 Baud um und sendet fünf Testmeldungen. Im Terminal **Wokwi Terminal: comfort** erscheint nach bestätigtem Empfang **Comfort: all 5 SMS accepted**. Bei leerem Speicher zeigt das Dashboard zunächst drei unquittierte Alarme. Rückstau (074) hat bereits eine Entwarnung (083). Nach **Lokal bestätigen** beim Motorfehler (072) sinkt der Zähler auf zwei und der Motorfehler erscheint unter **Lokal quittierte Alarme**. Unter **Meldungen** erscheint außerdem die Sammelmeldung mit 000 und 004. Mit **Nur Alarme** bleiben die SMS zu 019, 072 und 074 sichtbar.
+
+Nach der fünften Testmeldung **An der Comfort quittieren** auswählen und bestätigen. Die virtuelle Comfort prüft das Postfach alle acht Sekunden, löscht die abgeholte SMS mit `AT+CMGD=1` und simuliert nacheinander 201 und 202. Im Terminal erscheint **Comfort: simulated SMS acknowledgement 201 + 202**. Diese Abfolge ist ein Testszenario. Die Rückmeldungen der realen Comfort sind bisher nicht aufgezeichnet.
 
 MQTT und Pushover sind in der Testkonfiguration zunächst deaktiviert. Für einen lokalen MQTT-Test ist **host.wokwi.internal** als Broker-Host voreingetragen. Der Testaufbau verwendet digitale UART-Signale. W5500 und der elektrische RS232-Anschluss bleiben Prüfungen am Gerät. [Wokwi-Konfiguration für mehrere Boards](https://docs.wokwi.com/vscode/project-config#multiple-boards)

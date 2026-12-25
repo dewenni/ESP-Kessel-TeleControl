@@ -46,6 +46,22 @@ bool sendSms(const char *text) {
   Serial1.write(0x1a);
   return expect("\r\n+CMGS: 1\r\n\r\nOK\r\n", messageTimeout);
 }
+
+bool pollReply() {
+  Serial1.print("AT+CMGL=\"REC UNREAD\"\r");
+  if (!expect("\r\n", handshakeTimeout)) return false;
+  const String header = Serial1.readStringUntil('\n');
+  if (header == "OK\r") return true;
+  if (!header.startsWith("+CMGL: 1,\"REC UNREAD\",\"0\",,") ||
+      !expect("1\r\n\r\nOK\r\n", handshakeTimeout) || !command("AT+CMGD=1\r")) return false;
+  Serial0.println("Comfort: received reply SMS");
+  delay(1500);
+  if (!sendSms("von: Wokwi E:201(Ak. Alarm per SMS quittiert)")) return false;
+  delay(2500);
+  if (!sendSms("von: Wokwi E:202(Fehler per SMS quittiert)")) return false;
+  Serial0.println("Comfort: simulated SMS acknowledgement 201 + 202");
+  return true;
+}
 }
 
 void setup() {
@@ -82,6 +98,7 @@ void loop() {
   Serial0.printf("Comfort: all %u SMS accepted\n", static_cast<unsigned>(sizeof(messages) / sizeof(messages[0])));
   while (true) {
     delay(8000);
+    if (!pollReply()) break;
     if (!command("AT+CPIN?\r", "\r\n+CPIN: READY\r\nOK\r\n")) break;
   }
 }

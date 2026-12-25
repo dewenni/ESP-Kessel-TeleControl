@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cstdio>
+#include <ctime>
 
 namespace {
 constexpr char ok[] = "\r\nOK\r\n";
@@ -12,6 +14,9 @@ constexpr uint32_t probeInterval = 2000;
 constexpr uint32_t commandTimeout = 1000;
 constexpr uint32_t smsTimeout = 10000;
 
+constexpr uint32_t ackTimeout = 120000;
+std::string_view stationName(const char *sms);
+
 bool digit(char byte) { return byte >= '0' && byte <= '9'; }
 }
 
@@ -20,6 +25,13 @@ KesselModem::KesselModem(bool (*writeReply)(const char *), bool (*changeBaud)(ui
 
 void KesselModem::begin(uint32_t now) {
   lastCommand = lastSwitch = now;
+  resetAck();
+}
+
+void KesselModem::resetAck() {
+  ack = ComfortAck::Unavailable;
+  station[0] = sender[0] = '\0';
+  inboxRead = false;
 }
 
 void KesselModem::clearFrame() {
@@ -30,8 +42,99 @@ void KesselModem::clearFrame() {
 }
 
 void KesselModem::discardFrame() {
+  if (sms && (ack == ComfortAck::Queued || canRequestAck())) resetAck();
   clearFrame();
   ++errorCount;
+}
+
+bool KesselModem::canRequestAck() const {
+  return ack == ComfortAck::Ready || ack == ComfortAck::Expired ||
+         ack == ComfortAck::Unconfirmed || ack == ComfortAck::Failed;
+}
+
+bool KesselModem::requestAck(uint32_t now) {
+  if (!canRequestAck()) return false;
+  ack = ComfortAck::Queued;
+  ackSince = now;
+  return true;
+}
+
+void KesselModem::expireAck(uint32_t now) {
+  if (now - ackSince < ackTimeout) return;
+  if (ack == ComfortAck::Queued) ack = ComfortAck::Expired;
+  if (ack == ComfortAck::Sent || ack == ComfortAck::ToneOnly) ack = ComfortAck::Unconfirmed;
+}
+
+void KesselModem::observeSms(const char *text, uint32_t now) {
+  expireAck(now);
+  const auto name = stationName(text);
+  if (kesselHasAlarm(text)) {
+    // A reply cannot select an individual fault. A new alarm needs a fresh decision.
+    resetAck();
+    if (!destination[0] || name.empty() || name.size() >= sizeof(station)) return;
+    name.copy(station, name.size());
+    station[name.size()] = '\0';
+    strcpy(sender, destination);
+    ack = ComfortAck::Ready;
+    return;
+  }
+  if (name != station || name.empty()) {
+    // Do not hand a pending response to another station on this UART.
+    if (ack == ComfortAck::Queued || canRequestAck()) resetAck();
+    return;
+  }
+  KesselEvent event;
+  while (nextKesselEvent(text, event)) {
+    const std::string_view id(event.id);
+    if (ack == ComfortAck::Queued && (id == "005" || id == "202" || id == "042" || id == "083")) {
+      ack = ComfortAck::Expired;
+    }
+    if (ack != ComfortAck::Sent && ack != ComfortAck::ToneOnly) continue;
+    if (id == "201") ack = ComfortAck::ToneOnly;
+    if (id == "202") ack = ComfortAck::Confirmed;
+  }
+}
+
+void KesselModem::listSms(uint32_t now) {
+  expireAck(now);
+  if (ack != ComfortAck::Queued) {
+    reply(ok);
+    return;
+  }
+
+  // TS 27.005 +CMGL, slot 1. Reply to the destination of the last alarm.
+  char response[128];
+  const time_t stamp = time(nullptr);
+  tm utc{};
+  const bool timed = stamp >= 1704067200 && gmtime_r(&stamp, &utc);
+  if (textMode) {
+    char date[24]{};
+    if (timed) strftime(date, sizeof(date), "\"%y/%m/%d,%H:%M:%S+00\"", &utc);
+    snprintf(response, sizeof(response), "\r\n+CMGL: 1,\"REC UNREAD\",\"%s\",,%s\r\n1\r\n\r\nOK\r\n", sender, date);
+  } else {
+    if (!timed) {
+      ack = ComfortAck::Failed;
+      reply(ok);
+      return;
+    }
+    // SMS-DELIVER with no SMSC, swapped address/time digits and one GSM-7 digit '1'.
+    const bool international = sender[0] == '+';
+    const char *digits = sender + (international ? 1 : 0);
+    const unsigned length = strlen(digits);
+    char address[21]{}, date[16]{};
+    for (unsigned i = 0; i < length; i += 2) {
+      address[i] = i + 1 < length ? digits[i + 1] : 'F';
+      address[i + 1] = digits[i];
+    }
+    strftime(date, sizeof(date), "%y%m%d%H%M%S00", &utc);
+    for (int i = 0; i < 14; i += 2) std::swap(date[i], date[i + 1]);
+    snprintf(response, sizeof(response), "\r\n+CMGL: 1,0,,%u\r\n0004%02X%02X%s0000%s0131\r\n\r\nOK\r\n",
+             14 + (length + 1) / 2, length, international ? 0x91u : 0x81u, address, date);
+  }
+  // No automatic retransmission, including after a partial UART write.
+  inboxRead = reply(response);
+  ack = inboxRead ? ComfortAck::Sent : ComfortAck::Failed;
+  ackSince = now;
 }
 
 void KesselModem::command(uint32_t now) {
@@ -50,6 +153,8 @@ void KesselModem::command(uint32_t now) {
       baud = 115200;
       lastSwitch = now;
       textMode = false;
+      // A new modem session must never deliver a previous session's reply.
+      resetAck();
     } else {
       ++errorCount;
     }
@@ -60,8 +165,19 @@ void KesselModem::command(uint32_t now) {
     reply(ok);
   } else if (strcmp(buffer, "AT+CMGL=0") == 0 || strcmp(buffer, "AT+CMGL=4") == 0 || strcmp(buffer, "AT+CMGL=\"REC UNREAD\"") == 0 ||
              strcmp(buffer, "AT+CMGL=\"ALL\"") == 0 || strcmp(buffer, "AT+CMGL") == 0) {
+    listSms(now);
+  } else if (inboxRead && (!strcmp(buffer, "AT+CMGD=1") || !strcmp(buffer, "AT+CMGD=1,0"))) {
+    inboxRead = false;
     reply(ok);
   } else if (textMode && strncmp(buffer, "AT+CMGS=\"", 9) == 0 && used > 10 && buffer[used - 1] == '"') {
+    // Keep accepting outbound messages even if the address cannot be used for a reply.
+    destination[0] = '\0';
+    const std::string_view number(buffer + 9, used - 10);
+    const auto digits = number.substr(number.front() == '+' ? 1 : 0);
+    if (!digits.empty() && digits.size() <= 20 && std::all_of(digits.begin(), digits.end(), digit)) {
+      number.copy(destination, number.size());
+      destination[number.size()] = '\0';
+    }
     sms = reply("\r\n> ");
   } else {
     ++errorCount;
@@ -84,8 +200,11 @@ void KesselModem::receive(uint8_t byte, uint32_t now) {
     if (byte == 0x1a) {
       buffer[used] = '\0';
       if (!overflow && used && store(buffer)) {
+        observeSms(buffer, now);
         reply("\r\n+CMGS: 1\r\n\r\nOK\r\n");
       } else {
+        // A dropped SMS might contain a new fault or a change of station.
+        if (ack == ComfortAck::Queued || canRequestAck()) resetAck();
         ++errorCount;
         reply(smsError);
       }
@@ -115,6 +234,7 @@ void KesselModem::receive(uint8_t byte, uint32_t now) {
 }
 
 void KesselModem::cyclic(uint32_t now) {
+  expireAck(now);
   if ((sms || used || overflow) && now - lastByte >= (sms ? smsTimeout : commandTimeout)) {
     if (sms) reply(smsError);
     discardFrame();

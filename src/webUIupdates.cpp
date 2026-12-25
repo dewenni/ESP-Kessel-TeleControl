@@ -21,6 +21,20 @@ void receivedTime(JsonObject entry, const KesselRecord &record, const char *fiel
   if (strftime(value, sizeof(value), "%Y-%m-%d %H:%M:%S", &local)) entry[field] = value;
 }
 
+const char *comfortAckName(ComfortAck state) {
+  switch (state) {
+  case ComfortAck::Ready: return "ready";
+  case ComfortAck::Queued: return "queued";
+  case ComfortAck::Sent: return "sent";
+  case ComfortAck::ToneOnly: return "tone";
+  case ComfortAck::Confirmed: return "confirmed";
+  case ComfortAck::Expired: return "expired";
+  case ComfortAck::Unconfirmed: return "unconfirmed";
+  case ComfortAck::Failed: return "failed";
+  default: return "unavailable";
+  }
+}
+
 void updateKesselMessages() {
   const uint32_t latest = kesselLatestSequence();
   JsonDocument doc;
@@ -36,6 +50,10 @@ void updateKesselMessages() {
   }
 
   doc["available"] = kesselStorageAvailable();
+  const auto &modem = kesselModem();
+  doc["comfortAck"] = comfortAckName(modem.ackState());
+  doc["comfortStation"] = modem.ackStation();
+  doc["canRequestAck"] = modem.canRequestAck() && !setupMode;
   JsonArray alarms = doc["alarms"].to<JsonArray>();
   const uint32_t count = latest < KESSEL_RECORD_LIMIT ? latest : KESSEL_RECORD_LIMIT;
   for (bool acknowledged : {false, true}) {
@@ -215,6 +233,17 @@ void updateSystemInfoElementsStatic() {
 
 } // namespace
 
+void webRequestComfortAck(uint32_t clientId, const char *value) {
+  JsonDocument request;
+  if (setupMode || EspSysUtil::OTA::getInstance().isActive() || deserializeJson(request, value) ||
+      !request["sequence"].is<uint32_t>() || !kesselRequestComfortAck(request["sequence"].as<uint32_t>())) {
+    JsonDocument reply;
+    reply["type"] = "comfortAckRejected";
+    webUI.wsSendClient(clientId, reply);
+  }
+  // The queued state is broadcast by webUIupdates, like subsequent transitions.
+}
+
 void webAcknowledgeAlarm(uint32_t clientId, const char *value) {
   JsonDocument request;
   if (deserializeJson(request, value) || !request["sequence"].is<uint32_t>() || !request["index"].is<uint8_t>() ||
@@ -271,7 +300,10 @@ void webUIupdates() {
 
   static uint32_t lastSent = 0;
   const uint32_t latest = kesselLatestSequence();
-  if (latest != lastSent) {
+  static ComfortAck lastAck = ComfortAck::Unavailable;
+  const auto ack = kesselModem().ackState();
+  if (latest != lastSent || ack != lastAck) {
+    lastAck = ack;
     updateKesselMessages();
     lastSent = latest;
   }

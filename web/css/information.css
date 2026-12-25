@@ -172,9 +172,12 @@
 .alarm-badge { display: block; color: var(--ui-accent); font-size: 0.8rem; margin-top: 0.25rem; }
 .alarm-date-label { display: block; color: var(--ui-muted); font-size: 0.75rem; margin-bottom: 0.25rem; }
 .alarm-date-value { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+#p01_comfort:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+#p01_comfort strong { font-size: 0.95rem; overflow-wrap: anywhere; }
+#p01_comfort_ack { margin: 0; width: auto; }
 .alarm-summary.is-alarm #p01_alarm_total { color: var(--pico-del-color); }
 .alarm-summary .alarm-list { margin-top: 1rem; border: 0; border-radius: 0; }
-.alarm-summary .alarm-entry { grid-template-columns: minmax(0, 1fr) 11rem 11rem 9rem; border-top: 1px solid var(--ui-border); padding: 1rem 0; }
+.alarm-summary .alarm-entry { grid-template-columns: minmax(0, 1fr) 11rem 11rem 10rem; border-top: 1px solid var(--ui-border); padding: 1rem 0; }
 .alarm-summary .alarm-entry:last-child { padding-bottom: 0; }
 .alarm-entry button { margin: 0; grid-column: -2; justify-self: end; width: auto; }
 .alarm-nav-label { position: relative; display: inline-block; }
@@ -182,6 +185,7 @@
 @container (max-width: 760px) {
   .information-page .alarm-entry { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
   .alarm-identity { grid-column: 1 / -1; }
+  #p01_comfort_ack { width: 100%; }
   .alarm-entry button { grid-column: 1 / -1; width: 100%; }
 }
 @container (max-width: 420px) {

@@ -5,3 +5,4 @@ void updateAllElements();
 void webUIupdates();
 void webReadKesselHistory(uint32_t clientId, const char *value);
 void webAcknowledgeAlarm(uint32_t clientId, const char *value);
+void webRequestComfortAck(uint32_t clientId, const char *value);
