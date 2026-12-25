@@ -63,14 +63,37 @@ static void testComfortAck() {
   sms("von: A E:004(Ton)E:005(Fehler)E:042(Netz)");
   assert(modem.ackState() == ComfortAck::Sent);
   sms("von: A E:201(Ton)");
-  assert(modem.ackState() == ComfortAck::ToneOnly);
+  assert(modem.ackState() == ComfortAck::ToneConfirmed);
   storageOK = false;
   feed(modem, "AT+CMGS=\"0\"\rvon: A E:202(Fehler)\032");
   expect({"\r\n> ", "von: A E:202(Fehler)", "\r\n+CMS ERROR: 500\r\n"});
   storageOK = true;
-  assert(modem.ackState() == ComfortAck::ToneOnly);
+  assert(modem.ackState() == ComfortAck::ToneConfirmed);
   sms("von: A E:202(Fehler)");
   assert(modem.ackState() == ComfortAck::Confirmed && !modem.requestAck(tick));
+
+  // The Comfort polled in text mode, deleted the SMS and sent 201 without 202.
+  sms("von: A E:072(Motorfehler)");
+  assert(modem.requestAck(tick));
+  feed(modem, "AT+CMGL=\"ALL\"\r");
+  assert(modem.ackState() == ComfortAck::Sent);
+  const uint32_t sentAt = tick;
+  transcript.clear();
+  feed(modem, "AT+CMGD=1\r");
+  expect({"\r\nOK\r\n"});
+  tick += 60000;
+  sms("von: A E:201(Alarm per SMS quittiert)");
+  tick = sentAt + 119999;
+  modem.cyclic(tick);
+  assert(modem.ackState() == ComfortAck::ToneConfirmed && !modem.canRequestAck());
+  modem.cyclic(++tick);
+  assert(modem.ackState() == ComfortAck::ToneOnly && modem.canRequestAck());
+  transcript.clear(); // Ignore the idle baud probe.
+  feed(modem, "AT+CMGL=\"ALL\"\r");
+  expect({"\r\nOK\r\n"});
+  sms("von: A E:202(Spaet)");
+  assert(modem.ackState() == ComfortAck::ToneOnly);
+  assert(modem.requestAck(tick) && !modem.requestAck(tick));
 
   sms("von: A E:072(Motor)");
   assert(modem.requestAck(tick));

@@ -49,7 +49,7 @@ void KesselModem::discardFrame() {
 
 bool KesselModem::canRequestAck() const {
   return ack == ComfortAck::Ready || ack == ComfortAck::Expired ||
-         ack == ComfortAck::Unconfirmed || ack == ComfortAck::Failed;
+         ack == ComfortAck::ToneOnly || ack == ComfortAck::Unconfirmed || ack == ComfortAck::Failed;
 }
 
 bool KesselModem::requestAck(uint32_t now) {
@@ -62,7 +62,9 @@ bool KesselModem::requestAck(uint32_t now) {
 void KesselModem::expireAck(uint32_t now) {
   if (now - ackSince < ackTimeout) return;
   if (ack == ComfortAck::Queued) ack = ComfortAck::Expired;
-  if (ack == ComfortAck::Sent || ack == ComfortAck::ToneOnly) ack = ComfortAck::Unconfirmed;
+  if (ack == ComfortAck::Sent) ack = ComfortAck::Unconfirmed;
+  // A missing 202 does not invalidate the 201 already received.
+  if (ack == ComfortAck::ToneConfirmed) ack = ComfortAck::ToneOnly;
 }
 
 void KesselModem::observeSms(const char *text, uint32_t now) {
@@ -89,8 +91,8 @@ void KesselModem::observeSms(const char *text, uint32_t now) {
     if (ack == ComfortAck::Queued && (id == "005" || id == "202" || id == "042" || id == "083")) {
       ack = ComfortAck::Expired;
     }
-    if (ack != ComfortAck::Sent && ack != ComfortAck::ToneOnly) continue;
-    if (id == "201") ack = ComfortAck::ToneOnly;
+    if (ack != ComfortAck::Sent && ack != ComfortAck::ToneConfirmed) continue;
+    if (id == "201") ack = ComfortAck::ToneConfirmed;
     if (id == "202") ack = ComfortAck::Confirmed;
   }
 }

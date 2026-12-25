@@ -6,7 +6,7 @@
 
 constexpr size_t KESSEL_SMS_SIZE = 320;
 
-enum class ComfortAck { Unavailable, Ready, Queued, Sent, ToneOnly, Confirmed, Expired, Unconfirmed, Failed };
+enum class ComfortAck { Unavailable, Ready, Queued, Sent, ToneConfirmed, ToneOnly, Confirmed, Expired, Unconfirmed, Failed };
 
 class KesselModem {
 public:

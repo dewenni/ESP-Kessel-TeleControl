@@ -155,9 +155,7 @@
 
 /* KESSEL dashboard and message history */
 #tab8 { max-width: 76rem; }
-.alarm-summary { margin: 0 0 1.5rem; padding: 1.15rem 1.3rem; background: var(--ui-surface); border: 1px solid var(--ui-border); border-left: 4px solid var(--ui-target); border-radius: 0.75rem; }
-.alarm-summary.is-alarm { border-left-color: var(--pico-del-color); }
-.alarm-summary.is-unknown { border-left-color: var(--ui-accent); }
+.alarm-summary { margin: 0 0 1.5rem; padding: 1.15rem 1.3rem; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 0.75rem; }
 .alarm-summary h2 { margin: 0 0 0.35rem; font-size: 1.15rem; font-weight: 500; }
 .alarm-summary p { margin: 0; color: var(--ui-muted); font-size: 0.85rem; }
 .alarm-section { margin-bottom: 1.5rem; }

@@ -26,7 +26,8 @@ const char *comfortAckName(ComfortAck state) {
   case ComfortAck::Ready: return "ready";
   case ComfortAck::Queued: return "queued";
   case ComfortAck::Sent: return "sent";
-  case ComfortAck::ToneOnly: return "tone";
+  case ComfortAck::ToneConfirmed: return "tone";
+  case ComfortAck::ToneOnly: return "toneOnly";
   case ComfortAck::Confirmed: return "confirmed";
   case ComfortAck::Expired: return "expired";
   case ComfortAck::Unconfirmed: return "unconfirmed";

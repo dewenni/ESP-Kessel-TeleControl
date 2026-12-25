@@ -87,13 +87,14 @@ function renderComfortAck({comfortAck, comfortStation, canRequestAck, last, unac
   button.disabled = false;
   button.dataset.sequence = last?.sequence || "";
   status.className = comfortAck === "confirmed" ? "is-connected" :
-    ["queued", "sent", "tone"].includes(comfortAck) ? "is-active" :
+    ["queued", "sent", "tone", "toneOnly"].includes(comfortAck) ? "is-active" :
     ["failed", "expired", "unconfirmed"].includes(comfortAck) ? "is-error" : "";
   switch (comfortAck) {
     case "ready": setAlarmLabel(status, "comfort_ready"); break;
     case "queued": setAlarmLabel(status, "comfort_queued"); break;
     case "sent": setAlarmLabel(status, "comfort_sent"); break;
     case "tone": setAlarmLabel(status, "comfort_tone"); break;
+    case "toneOnly": setAlarmLabel(status, "comfort_tone_only"); break;
     case "confirmed": setAlarmLabel(status, "comfort_confirmed"); break;
     case "expired": setAlarmLabel(status, "comfort_expired"); break;
     case "unconfirmed": setAlarmLabel(status, "comfort_unconfirmed"); break;
@@ -154,7 +155,6 @@ function renderDashboardAlarms({alarms, unacknowledged, available}) {
   const acknowledged = alarms.filter(alarm => alarm.acknowledged);
   const active = available && unacknowledged > 0;
   summary.classList.toggle("is-alarm", active);
-  summary.classList.toggle("is-unknown", !available);
   document.getElementById("p01_alarm_total").textContent = available ? unacknowledged : "";
   setAlarmLabel(document.getElementById("p01_alarm_label"), !available ? "kessel_history_unavailable" :
     unacknowledged === 1 ? "kessel_alarm_one" : "kessel_alarm_many");
