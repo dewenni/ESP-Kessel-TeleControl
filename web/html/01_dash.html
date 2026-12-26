@@ -2,54 +2,62 @@
 <div id="tab1" class="tab-content active information-page">
   <header class="page-heading">
     <h1 data-i18n="dashboard"></h1>
-    <p><span id="p01_kessel_name"></span><span>KESSEL Comfort</span></p>
+    <p><span id="p01_kessel_name"></span><span>KESSEL Comfort</span><span id="p01_kessel_station"></span></p>
   </header>
-  <section id="p01_recent_alarms" aria-labelledby="p01_alarms_heading" hidden>
-    <div class="alarm-summary" id="p01_alarms_pending">
-      <div role="status" aria-atomic="true">
-        <h2 id="p01_alarms_heading"><span id="p01_alarm_total"></span> <span id="p01_alarm_label"></span></h2>
-        <p id="p01_alarm_note" data-i18n="kessel_alarm_status_note"></p>
-        <p id="p01_alarm_more" data-i18n="kessel_alarm_more" hidden></p>
+  <div class="alarm-strip">
+    <div class="alarm-metric alarm-totals" role="status" aria-atomic="true">
+      <strong id="p01_alarm_total">—</strong>
+      <div>
+        <strong data-i18n="kessel_open"></strong>
+        <small><span id="p01_alarm_done">—</span> <span data-i18n="kessel_locally_acknowledged"></span></small>
       </div>
-      <div id="p01_comfort" data-connection-required hidden>
-        <div role="status" aria-atomic="true">
-          <strong id="p01_comfort_station"></strong>
-          <p id="p01_comfort_status"></p>
-        </div>
-        <button type="button" id="p01_comfort_ack" data-ui-local data-i18n="comfort_ack" hidden></button>
-      </div>
-      <p class="is-error" id="p01_comfort_error" role="alert" data-i18n="comfort_rejected" hidden></p>
-      <p class="is-error" id="p01_ack_failed" role="alert" data-i18n="kessel_ack_failed" hidden></p>
-      <div class="alarm-list" data-connection-required hidden></div>
     </div>
-    <section class="alarm-section" id="p01_alarms_history" aria-labelledby="p01_history_heading" hidden>
-      <div class="alarm-section-heading">
-        <h2 id="p01_history_heading" data-i18n="kessel_alarm_history"></h2>
-        <span class="alarm-count"></span>
-      </div>
-      <div class="alarm-list"></div>
-    </section>
-  </section>
-  <div class="information-grid">
-    <article class="card">
-      <h2 class="table-header" data-i18n="kessel_rs232"></h2>
-      <table class="striped">
-        <tbody>
-          <tr><td data-i18n="connection"></td><td id="p01_rs232_status" class="table-value">—</td></tr>
-          <tr><td data-i18n="kessel_last_contact"></td><td id="p01_rs232_age" class="table-value">—</td></tr>
-        </tbody>
-      </table>
-    </article>
-    <article class="card">
-      <h2 class="table-header" data-i18n="kessel_latest_sms"></h2>
-      <table class="striped">
-        <tbody>
-          <tr><td data-i18n="kessel_station"></td><td id="p01_kessel_station" class="table-value">—</td></tr>
-          <tr><td data-i18n="kessel_received_at"></td><td id="p01_kessel_received" class="table-value">—</td></tr>
-        </tbody>
-      </table>
-      <p class="kessel-sms" id="p01_kessel_sms" data-i18n="kessel_no_sms"></p>
-    </article>
+    <div class="alarm-metric" id="p01_comfort" role="status" aria-atomic="true">
+      <small>Comfort<span id="p01_comfort_station"></span></small>
+      <strong id="p01_comfort_status">—</strong>
+      <small id="p01_comfort_detail" hidden></small>
+    </div>
+    <div class="alarm-metric alarm-modem">
+      <small>Modem · RS232</small>
+      <strong id="p01_rs232_status" data-info-state="modem">—</strong>
+      <small><span data-i18n="kessel_last_contact"></span> <span id="p01_rs232_age">—</span></small>
+    </div>
+    <button type="button" id="p01_comfort_ack" data-connection-required data-ui-local hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l8 3 3 8z M11 13 21 3"/></svg>
+      <span data-i18n="comfort_ack"></span>
+    </button>
   </div>
+  <p class="is-error" id="p01_comfort_error" role="alert" data-i18n="comfort_rejected" hidden></p>
+  <section id="p01_recent_alarms" aria-labelledby="p01_alarms_heading" hidden>
+    <div class="alarm-heading">
+      <h2 id="p01_alarms_heading" data-i18n="kessel_timeline"></h2>
+      <fieldset class="alarm-filters" aria-labelledby="p01_alarms_heading">
+        <button type="button" data-ui-local data-filter="open" aria-pressed="true"><span data-i18n="kessel_open"></span><b>—</b></button>
+        <button type="button" data-ui-local data-filter="done" aria-pressed="false"><span data-i18n="kessel_acknowledged"></span><b>—</b></button>
+        <button type="button" data-ui-local data-filter="all" aria-pressed="false"><span data-i18n="kessel_all"></span><b>—</b></button>
+      </fieldset>
+    </div>
+    <p class="is-error" id="p01_ack_failed" role="alert" data-i18n="kessel_ack_failed" hidden></p>
+    <div class="alarm-list" id="p01_alarm_list" data-connection-required></div>
+    <p class="information-note" id="p01_alarm_more" data-i18n="kessel_alarm_more" hidden></p>
+  </section>
+  <div class="alarm-latest">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7"/></svg>
+    <span data-i18n="kessel_latest_sms"></span>
+    <span class="kessel-sms" id="p01_kessel_sms" data-i18n="kessel_no_sms"></span>
+    <time id="p01_kessel_received"></time>
+  </div>
+  <template id="p01_alarm_row">
+    <div class="alarm-entry">
+      <time></time>
+      <span class="alarm-point" aria-hidden="true"></span>
+      <button type="button" class="alarm-toggle" data-ui-local aria-expanded="false">
+        <span class="alarm-code"></span><span class="alarm-name"></span>
+      </button>
+      <span class="alarm-clearance" hidden></span>
+      <button type="button" class="alarm-local outline" data-ui-local></button>
+      <div class="alarm-original" hidden><span></span><span class="kessel-sms"></span></div>
+    </div>
+  </template>
 </div>
 <!--SECTION-END-->

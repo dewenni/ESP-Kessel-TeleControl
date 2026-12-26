@@ -56,6 +56,7 @@ void updateKesselMessages() {
   doc["comfortStation"] = modem.ackStation();
   doc["canRequestAck"] = modem.canRequestAck() && !setupMode;
   JsonArray alarms = doc["alarms"].to<JsonArray>();
+  JsonObject originals = doc["originals"].to<JsonObject>();
   const uint32_t count = latest < KESSEL_RECORD_LIMIT ? latest : KESSEL_RECORD_LIMIT;
   for (bool acknowledged : {false, true}) {
     KesselRecentAlarms recent;
@@ -64,18 +65,27 @@ void updateKesselMessages() {
         recent.add(record->text, record->sequence, record->acknowledged, acknowledged);
       }
     }
-    if (!acknowledged) doc["unacknowledged"] = recent.total;
+    doc[acknowledged ? "acknowledged" : "unacknowledged"] = recent.total;
     for (size_t i = recent.count; i > 0; --i) {
       const auto &alarm = recent.entries[i - 1];
       JsonObject entry = alarms.add<JsonObject>();
       entry["sequence"] = alarm.sequence;
       entry["index"] = alarm.eventIndex;
       entry["acknowledged"] = acknowledged;
-      entry["id"] = alarm.event.id;
+      // The next group reuses recent's stack storage. Keep an owned copy of the ID.
+      entry["id"] = String(alarm.event.id);
       entry["text"] = String(alarm.event.text, alarm.event.length);
       entry["state"] = alarm.state == KesselAlarmState::AwaitingClear ? "pending"
                        : alarm.state == KesselAlarmState::Cleared ? "cleared" : "unknown";
-      if (const auto *record = kesselRecord(alarm.sequence)) receivedTime(entry, *record);
+      if (const auto *record = kesselRecord(alarm.sequence)) {
+        receivedTime(entry, *record);
+        // Share one original per SMS across events and both acknowledgement groups.
+        if (alarm.sequence != latest) {
+          char key[11];
+          snprintf(key, sizeof(key), "%lu", static_cast<unsigned long>(alarm.sequence));
+          originals[key] = record->text;
+        }
+      }
       if (const auto *record = kesselRecord(alarm.clearedSequence)) receivedTime(entry, *record, "clearedAt");
     }
   }

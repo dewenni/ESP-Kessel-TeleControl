@@ -23,6 +23,11 @@ function initInformationPages() {
       const value = cell.textContent.trim().toLowerCase();
       const type = cell.dataset.infoState;
       const connected = /^(verbunden|connected)$/.test(value);
+      if (type === 'modem') {
+        updateAlarmDays();
+        cell.classList.toggle('is-connected', /^(at-dialog aktiv|at traffic active)$/.test(value));
+        return;
+      }
       const disabled = (enabled && !enabled.checked) || (disabledSource && /^(inaktiv|inactive)$/.test(disabledSource.textContent.trim().toLowerCase()));
       cell.classList.toggle('is-active', type === 'number' ? value !== '' && Number(value) > 0 : type === 'on' && /^(ein|on)$/.test(value));
       cell.classList.toggle('is-error', (type === 'error' && /^(fehler|error)$/.test(value)) || (type === 'alarm' && value.includes('>>') && !value.includes('<<')));
