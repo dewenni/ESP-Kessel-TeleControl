@@ -1,0 +1,33 @@
+name: Add sponsorship link to release notes
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  update_notes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Append support section once
+        env:
+          SUPPORT_NOTE: |
+            ## Projekt unterstützen · Support this project
+
+            Mit **1 US-Dollar im Monat** oder einem einmaligen Beitrag hilfst du mir, Testhardware zu kaufen und die Firmware weiterzuentwickeln.
+
+            **$1 a month** or a one-time contribution helps me buy test hardware and keep improving the firmware.
+
+            [**Auf GitHub unterstützen · Sponsor on GitHub**](https://github.com/sponsors/dewenni)
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        shell: bash
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+          notes=$(gh api "$endpoint" --jq '.body // ""')
+          if [[ "$notes" == *"https://github.com/sponsors/dewenni"* ]]; then
+            exit 0
+          fi
+          gh api "$endpoint" --method PATCH --silent -f body="${notes:+$notes$'\n\n'}$SUPPORT_NOTE"

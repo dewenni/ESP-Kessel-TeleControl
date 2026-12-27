@@ -26,10 +26,6 @@ document.addEventListener("DOMContentLoaded", () => {
     sendData("kessel_comfort_ack", JSON.stringify({sequence}));
   });
 
-  document.getElementById("p00_version").addEventListener("click", () => {
-    document.querySelector('.sidebar a[data-tab="tab11"]').click();
-  });
-
   for (const id of ["p12_eth_open_dialog_btn", "p12_eth_lvl_shift_info"]) {
     document.getElementById(id).addEventListener("click", () => {
       document.getElementById("p12_eth_dialog").showModal();

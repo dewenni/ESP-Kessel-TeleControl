@@ -1,5 +1,23 @@
 # ESP-Kessel-TeleControl
 
+<table>
+  <tr>
+    <td align="center"><strong>🩷 Projekt unterstützen</strong></td>
+  </tr>
+  <tr>
+    <td align="center">
+      <p>Ich entwickle dieses Projekt in meiner Freizeit. Ich teste neue Funktionen an echter Hardware, behebe Fehler und beantworte eure Fragen.</p>
+      <p>Mit <strong>1 US-Dollar im Monat</strong> hilfst du mir, Testhardware zu kaufen. Das kostet dich weniger als eine Tasse Kaffee.</p>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/sponsors/dewenni"><strong>♡ Sponsor auf GitHub werden</strong></a><br>
+      <sub>Einmalig oder monatlich – vielen Dank für deine Unterstützung!</sub>
+    </td>
+  </tr>
+</table>
+
 Der ESP32 emuliert das TeleControl-Modem an der MODEM-Schnittstelle von KESSEL Comfort-Schaltgeräten. Er speichert die empfangenen SMS lokal und leitet sie bei Bedarf per MQTT und Pushover weiter. Über das Dashboard kann der ESP auf ausdrückliche Anforderung eine Antwort-SMS zur Fehlerquittierung bereitstellen.
 
 ## Kompatibilität
@@ -13,6 +31,8 @@ KESSEL bietet das [TeleControl-Modem 28792](https://www.kessel.de/produkte/artik
 | [Connect Pro mit LTE-Modul 72300](https://www.kessel.de/produkte/artikeldetails/72300) | Andere Schnittstelle. Dafür ist keine Unterstützung implementiert. |
 
 ## Oberfläche
+
+Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der WebUI fragt der Browser das neueste öffentliche Release direkt bei GitHub ab und speichert das Ergebnis sechs Stunden lokal. **Erneut prüfen** aktualisiert es sofort. Der bernsteinfarbene Punkt erscheint nur bei einer neueren Version. **Zu den Update-Tools** öffnet die Tools-Seite. Die Installation startest du dort selbst.
 
 - **Anlagenname** unter **Einstellungen → Gerät** bestimmt die Beschriftung im Dashboard. Ohne eigenen Namen erscheint **KESSEL Comfort**. Der Stationsname in den empfangenen SMS und die Zuordnung von Entwarnungen bleiben unverändert.
 - **Dashboard** zeigt oben die lokalen Alarmzahlen, den Quittierungsstatus der Comfort und den RS232-Kontakt. Die letzte empfangene SMS steht unter dem Alarmverlauf.
