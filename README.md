@@ -1,119 +1,276 @@
+<div align="center">
+<img src="Doc/ESP-Kessel-TeleControl-Logo.svg" width="100" height="100" alt="ESP-Kessel-TeleControl">
+
 # ESP-Kessel-TeleControl
+
+**Receive KESSEL messages on an ESP32 and view them in your browser**
+
+[🇩🇪 Deutsche Anleitung](README_DE.md) · [Getting started](#getting-started) · [MQTT](#mqtt) · [Home Assistant](#home-assistant) · [Pushover](#pushover)
+
+</div>
+
+-----
+
+<div align="center">
+
+[![Current Release](https://img.shields.io/github/release/dewenni/ESP-Kessel-TeleControl.svg)](https://github.com/dewenni/ESP-Kessel-TeleControl/releases/latest)
+![GitHub Release Date](https://img.shields.io/github/release-date/dewenni/ESP-Kessel-TeleControl)
+![GitHub last commit](https://img.shields.io/github/last-commit/dewenni/ESP-Kessel-TeleControl)
+![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/dewenni/ESP-Kessel-TeleControl/total?label=downloads%20total&color=%23f0cc59)
+![GitHub Downloads (all assets, latest release)](https://img.shields.io/github/downloads/dewenni/ESP-Kessel-TeleControl/latest/total?label=downloads%20latest%20Release&color=%23f0cc59)
+
+![GitHub watchers](https://img.shields.io/github/watchers/dewenni/ESP-Kessel-TeleControl?style=social)
+[![GitHub stars](https://img.shields.io/github/stars/dewenni/ESP-Kessel-TeleControl.svg?style=social&label=Star)](https://github.com/dewenni/ESP-Kessel-TeleControl/stargazers/)
+
+</div>
+
+-----
 
 <table>
   <tr>
-    <td align="center"><strong>🩷 Projekt unterstützen</strong></td>
+    <td align="center"><strong>🩷 Support this project</strong></td>
   </tr>
   <tr>
     <td align="center">
-      <p>Ich entwickle dieses Projekt in meiner Freizeit. Ich teste neue Funktionen an echter Hardware, behebe Fehler und beantworte eure Fragen.</p>
-      <p>Mit <strong>1 US-Dollar im Monat</strong> hilfst du mir, Testhardware zu kaufen. Das kostet dich weniger als eine Tasse Kaffee.</p>
+      <p>I develop this project in my spare time. I test new features on real hardware, fix bugs and answer your questions.</p>
+      <p>If you find this project useful, consider contributing <strong>$1 per month</strong>. That’s less than a cup of coffee, and it helps me buy test hardware.</p>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <a href="https://github.com/sponsors/dewenni"><strong>♡ Sponsor auf GitHub werden</strong></a><br>
-      <sub>Einmalig oder monatlich – vielen Dank für deine Unterstützung!</sub>
+      <a href="https://github.com/sponsors/dewenni"><strong>♡ Become a Sponsor on GitHub</strong></a><br>
+      <sub>One-time and monthly contributions are both welcome. Thank you!</sub>
     </td>
   </tr>
 </table>
 
-Der ESP32 emuliert das TeleControl-Modem an der MODEM-Schnittstelle von KESSEL Comfort-Schaltgeräten. Er speichert die empfangenen SMS lokal und leitet sie bei Bedarf per MQTT und Pushover weiter. Über das Dashboard kann der ESP auf ausdrückliche Anforderung eine Antwort-SMS zur Fehlerquittierung bereitstellen.
+-----
 
-## Kompatibilität
+The ESP32 emulates the TeleControl modem on the **MODEM port** of a KESSEL Comfort control unit. The controller sends SMS messages to the modem as usual. The ESP32 stores them locally and displays them in its web interface. You can use it without a SIM card, cellular service or home automation system.
 
-KESSEL bietet das [TeleControl-Modem 28792](https://www.kessel.de/produkte/artikeldetails/28792) für Comfort-Schaltgeräte mit 230 V und 400 V an. Für die ESP-Emulation sind der MODEM-Anschluss und ein kompatibler AT-Dialog entscheidend. Eine Modellauswahl ist nicht erforderlich.
+Enable **Pushover** to receive notifications on your phone while you are away. Use **MQTT** to integrate the messages into your home automation system or keep a longer history.
 
-| Schaltgerät oder Schnittstelle | Stand der ESP-Emulation |
+![Dashboard showing two unacknowledged alarms and an acknowledged backwater alarm with a clearance time](Doc/dashboard-en.png)
+
+*Sample data with the All filter selected. The power failure and motor fault still need local acknowledgement. The controller reported that yesterday’s backwater event ended.*
+
+<details>
+<summary>Mobile view with the same sample data</summary>
+
+<img src="Doc/mobile-en.png" width="320" alt="Mobile dashboard with alarm timeline and latest SMS">
+
+</details>
+
+## Table of contents
+
+- [Compatibility](#compatibility)
+- [Hardware and wiring](#hardware-and-wiring)
+- [Getting started](#getting-started)
+- [WebUI](#webui)
+- [Acknowledging alarms](#acknowledging-alarms)
+- [MQTT](#mqtt), [Home Assistant](#home-assistant) and [Pushover](#pushover)
+- [Updates and backups](#updates-and-backups)
+- [Troubleshooting](#troubleshooting)
+
+## Compatibility
+
+KESSEL offers the [TeleControl modem 28792](https://www.kessel.de/produkte/artikeldetails/28792) for 230 V and 400 V Comfort controllers. The ESP32 requires a compatible MODEM port and AT command sequence. There is no model selection in the firmware.
+
+| Controller | Status |
 | --- | --- |
-| Staufix FKA Comfort, 230 V | Referenzgerät. AT-Dialog und ausgehende SMS am Prüfstand aufgezeichnet. Tonquittierung per SMS (201) mit dem Protokollcode auf dem Mac bestätigt. Fehlerquittierung (202) und ESP-Dauerbetrieb noch offen. |
-| Weitere Comfort-Geräte mit TeleControl, 230 V oder 400 V | Mögliche Kandidaten, etwa bei [Hebeanlagen und Pumpstationen](https://www.kessel.de/fileadmin/Dokumente/Prospekte/EN/RZ_010-566_PumpTechnology_121421_Web.pdf#page=73). Geräte und Firmwarestände bisher ungetestet. |
-| [Connect Pro mit LTE-Modul 72300](https://www.kessel.de/produkte/artikeldetails/72300) | Andere Schnittstelle. Dafür ist keine Unterstützung implementiert. |
+| Staufix FKA Comfort, 230 V | AT communication, SMS reception and buzzer acknowledgement (`201`) verified with the modem software over USB-to-RS232. Fault acknowledgement (`202`) and continuous operation on the ESP32 remain unverified. |
+| Other Comfort controllers with TeleControl | Compatibility may vary by model and firmware version. No other models have been verified. |
+| Connect Pro with LTE module 72300 | Uses a different interface and is unsupported. |
 
-## Oberfläche
+> [!IMPORTANT]
+> The dashboard reflects messages received from the controller. Check the Comfort unit directly if a fault occurs. An empty alarm timeline does not establish that the system is operating normally.
 
-Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der WebUI fragt der Browser das neueste öffentliche Release direkt bei GitHub ab und speichert das Ergebnis sechs Stunden lokal. **Erneut prüfen** aktualisiert es sofort. Der bernsteinfarbene Punkt erscheint nur bei einer neueren Version. **Zu den Update-Tools** öffnet die Tools-Seite. Die Installation startest du dort selbst.
+## Hardware and wiring
 
-- **Anlagenname** unter **Einstellungen → Gerät** bestimmt die Beschriftung im Dashboard. Ohne eigenen Namen erscheint **KESSEL Comfort**. Der Stationsname in den empfangenen SMS und die Zuordnung von Entwarnungen bleiben unverändert.
-- **Dashboard** zeigt oben die lokalen Alarmzahlen, den Quittierungsstatus der Comfort und den RS232-Kontakt. Die letzte empfangene SMS steht unter dem Alarmverlauf.
-- **Alarmverlauf** startet mit **Unquittiert**. Über **Quittiert** und **Alle** lässt sich die Auswahl ändern. Die Zähler umfassen alle Alarmereignisse der letzten 24 gespeicherten SMS. Pro Status erscheinen die fünf neuesten Alarme, nach Empfang sortiert und nach dem lokalen Datum des ESP gruppiert. Nach einer lokalen Bestätigung rücken ältere Alarme nach. Ein Klick auf den Alarm zeigt die zugehörige Original-SMS. Filtern und Aufklappen erfolgen im Browser.
-- **Lokal bestätigen** bestätigt ein einzelnes Ereignis auf dem ESP für alle Browser. Die Bestätigung bleibt beim Neustart erhalten, bis die zugehörige SMS überschrieben wird. Sie ändert weder die Comfort noch die Weiterleitung per MQTT oder Pushover. Bereits vorhandene SMS ohne lokale Quittierung gelten im Dashboard als unquittiert.
-- **An der Comfort quittieren** stellt nach einer Rückfrage eine virtuelle Antwort-SMS für die Station bereit. Der Zähler für lokal zu bestätigende Meldungen bleibt davon unabhängig.
-- **Entwarnung** ist unabhängig von der Quittierung. Bei Netzausfall (019) und Rückstau (074) zeigt das Dashboard die erste passende Entwarnung (042 bzw. 083) derselben Station. Eine akustische Quittierung (004) oder eine allgemeine Quittiermeldung bestätigt hier keinen einzelnen Alarm. [KESSEL TeleControl, S. 3–4](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=3)
-- **Meldungen** zeigt die letzten 24 gespeicherten KESSEL-SMS im Wortlaut, auch nach einem Neustart. **Nur Alarme** zeigt alle SMS mit mindestens einem als Störung eingestuften Ereignis.
-- **Logger** zeigt den laufenden Systemlog. Die Aufzeichnung und das Leeren betreffen den Systemlog im RAM.
-- **System**, **Tools** und **Einstellungen** übernehmen das Design und die Bedienmuster aus Buderus und Jarolift. Die Tools enthalten lokale Firmware-Updates und Import, Export sowie Gerätesicherung der JSON-Konfiguration.
-- **Hilfe** enthält den Anschluss an die Comfort, die Einstellungen mit Funktionstest und die durchsuchbaren Message-IDs aus dem [TeleControl-Installationsblatt 434-033, Stand 08/2024](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=2). Suche und Kategorien funktionieren lokal. Die Suche akzeptiert etwa **72**, **072**, **E:072** und **Motorfehler**. Einen Hinweis zum beobachteten Code **000** gibt es bei **080**. Beide Bedeutungen von **351** bleiben wie in der Vorlage sichtbar.
-- **WLAN**, **W5500**, **MQTT**, **Pushover** und **NTP** lassen sich in der WebUI konfigurieren.
+- **ESP32** (4 MB flash), **ESP32-S3** (8 MB) or **ESP32-C3** (4 MB) with USB power
+- **MAX3232 module** rated for 3.3 V and 115200 baud, such as the **HW-027** shown below
+- Three wires to the controller (**TxD, RxD, GND**) and four to the ESP32 (**TX, RX, 3V3, GND**)
+- Wi-Fi or an optional **W5500** Ethernet module
 
-## Build und Einrichtung
+<img src="Doc/max3232-hw-027.png" alt="HW-027 between KESSEL MODEM and ESP32, capacitor side up" width="500">
 
-    pio run -e esp32 -e esp32s3
+**[Wiring instructions, GPIO examples and schematic](Doc/hardware.md)**
 
-Die ESP32-Variante verwendet das PlatformIO-Boardprofil upesy_wroom. Die ESP32-S3-Variante verwendet esp32-s3-devkitc-1 mit 8 MB Flash und USB-CDC. EspWebUI erzeugt beim Build die WebUI aus dem Verzeichnis web. Die komprimierten Header und web/output sind lokale Build-Ausgaben.
+Use the capacitor side shown here. Leave the left positive pad (**NC**) and the Comfort **RS** terminal open. Never connect RS232 directly to ESP32 GPIOs. Only a qualified electrician should work inside the controller.
 
-Beim ersten Start stellt der ESP den WLAN-AP **ESP-Kessel-TeleControl** bereit. Die WebUI ist unter **192.168.4.1** erreichbar. Der Setup-Zugang lautet **admin** / **kessel-setup!**. Netzwerk und gewünschten WebUI-Zugang einrichten und danach neu starten. Für W5500 werden die angeschlossenen SPI-, IRQ- und Reset-Pins in den GPIO-Einstellungen eingetragen. Der Betrieb ist auch mit W5500 als einzigem Netzwerkanschluss vorgesehen.
+## Getting started
 
-Der Standardhostname für WLAN und Ethernet lautet `ESP-Kessel-TeleControl`, das MQTT-Basistopic `esp-kessel-telecontrol`. Beim ersten Laden einer älteren Konfiguration ohne `kessel.name` ersetzt der ESP die bisherigen Standardwerte `ESP-Kessel-FKA` und `esp-kessel-fka` sowie deren Wokwi-Varianten. Eigene Hostnamen und Topics bleiben erhalten. Die gespeicherten SMS und lokalen Quittierungen bleiben im bisherigen Speicherformat.
+### Install the firmware with PlatformIO
 
-Für das Referenzgerät Staufix FKA Comfort wird ein RS232-Transceiver mit 3,3-V-Logikseite benötigt. Unter **Einstellungen → Gerät → GPIO** die tatsächlich angeschlossenen UART-Pins des gewählten Boards eintragen und neu starten. Die Firmware startet den KESSEL-UART nur mit gültigem Pinpaar. Boot- und Logausgaben laufen auf der separaten Konsole. Die Comfort muss für den getesteten Dialog auf **GSM-Modem** stehen und ein SMS-Ziel mit den gewünschten Meldungstypen haben. [KESSEL-Anschlussunterlagen](https://assets.kessel.de/man/orig/016-003_1379.pdf) · [KESSEL TeleControl](https://assets.kessel.de/man/orig/434-033e_2145.pdf)
+Open the project folder in VS Code with PlatformIO. Pick the environment for your board from [platformio.ini](platformio.ini) and run **one** of the commands below in the project folder.
 
-## Alarme und Hinweise
-
-Das Projekt stuft 77 der 127 unterschiedlichen [TeleControl-IDs](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=3) als Fehler oder Warnung ein. Das ist die Filterregel der Firmware. KESSEL beschreibt in der Tabelle Ereignisse für mehrere Gerätefamilien. ID 351 kommt dort zweimal vor.
-
-| Bereich | Als Alarm gewertete IDs |
+| Board profile | USB upload command |
 | --- | --- |
-| Versorgung, Temperatur, Watchdog, SDS, Phasen, Niveau und Logbuch | 019–022, 025, 027–028, 031, 039–041, 043 |
-| Pumpen und Motoren | 051–067 |
-| Rückstau und Klappe | 071–072, 074–075, 077 |
-| Sensorik | 091–097 |
-| SonicControl einschließlich Vorwarnungen | 113–120 |
-| Kommunikation und LoRa | 131–133, 152 |
-| Stellmotoren und Erweiterungen E1/E2 | 251–252, 301–322 |
+| ESP32 · `upesy_wroom` | `pio run -e esp32 -t upload` |
+| ESP32-S3 · `esp32-s3-devkitc-1` | `pio run -e esp32s3 -t upload` |
+| ESP32-C3 · `esp32-c3-devkitm-1` | `pio run -e esp32c3 -t upload` |
 
-Alle weiteren und unbekannten IDs bleiben als Informationen sichtbar. Das gilt auch für Wartungstermine, manuelle Abbrüche, Pumpenstarts, Entwarnungen und Quittierungen. Die Regel gilt für Dashboard, Meldungsfilter, Pushover und das Feld `alarm` in MQTT. Sie wird auch auf gespeicherte Meldungen angewandt, ohne einen erneuten Versand auszulösen. Eine Alarm-ID allein sagt nichts über den aktuellen Zustand der Anlage aus.
+The firmware includes the WebUI. No separate filesystem upload is required. To build all three variants without uploading, run `pio run -e esp32 -e esp32s3 -e esp32c3`.
 
-## Meldungen und Weiterleitung
+### First boot
 
-Die Firmware startet den Dialog mit 9600 Baud und wechselt erst nach vollständig gesendetem OK auf 115200 Baud. Die Erfolgsantwort auf eine SMS folgt auf das erfolgreiche Speichern im NVS. Sie bestätigt die lokale Annahme der Meldung.
+1. Join the **ESP-Kessel-TeleControl** Wi-Fi network and open [192.168.4.1](http://192.168.4.1/).
+2. Sign in to setup mode with `admin` and `kessel-setup!`.
+3. In **Settings**, configure Wi-Fi or enable Ethernet. For the W5500, enter the SPI, IRQ and reset pins you wired. You can use Ethernet without Wi-Fi credentials.
+4. Under **Settings → Device → GPIO-Settings**, assign RX and TX to the pins you wired. The modem interface starts only with a valid pin pair.
+5. Set up time synchronisation via NTP and enable WebUI login with your own credentials. Anyone with access to the WebUI can request an acknowledgement on the controller.
+6. Save the settings and restart the ESP32. Open the IP address shown by your router. The default hostname is `ESP-Kessel-TeleControl`.
 
-Der Speicher hält die letzten 24 vollständigen SMS. Überfällige Zustellungen werden nach Netzrückkehr erneut versucht, solange die jeweilige Integration aktiviert und die Meldung noch im Speicher ist. Beim Überschreiben des ältesten Eintrags zählt die Systemseite seit dem Start überschriebene Einträge mit ausstehendem Versand. Nach Verbindungsabbruch oder Neustart können Empfänger eine bereits angenommene Meldung nochmals erhalten.
+### Configure the Comfort controller
 
-MQTT publiziert pro SMS eine JSON-Nachricht auf dem eingestellten Basistopic mit dem Suffix **/sms**, per QoS 1. Das MQTT-Feld **sequence** identifiziert die lokale Meldung. **received_at** enthält UTC-Epochensekunden oder **null**, falls die Uhr beim Empfang noch nicht eingestellt war. **station**, der **text** der Originalmeldung und **events** mit **event_id**, **event_text** und **alarm** sind Teil der Nachricht. Der Code **000** bleibt wie empfangen erhalten. Eine Meldung kann mehrere Ereignisse enthalten.
+On the controller, open **Settings → Communication** and enter access code `1000`. Choose a unique station name. Enter a phone number including the country code under **Own number**. Select **GSM modem**, enter a number for **SMS destination 1** and enable the message types you want to receive.
 
-Pushover verwendet wie Buderus App-Token, User Key, einen Filter und eine Testnachricht. Der Versand läuft per HTTPS und benötigt eine gültige ESP-Uhr, üblicherweise über NTP. Die Auswahl **Alarm + Info** leitet auch Meldungen mit unbekanntem Code oder ohne Ereignisfeld weiter. [Pushover Message API](https://pushover.net/api)
+The numbers are part of the [Comfort modem configuration](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=6). The ESP32 does not send SMS messages over a cellular network. When the Comfort unit sends AT commands, the dashboard shows **AT traffic active**. The connection starts at 9600 baud and switches to 115200 baud automatically.
 
-## Fehler an der Comfort quittieren
+## WebUI
 
-Die [KESSEL-Anleitung, Abschnitt 6 und Message-IDs](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=3) beschreibt die Fehlerquittierung durch eine Antwort-SMS. Im Dashboard die Station prüfen und **An der Comfort quittieren** bestätigen. Die SMS enthält keine Auswahl eines einzelnen Fehlers. Welche Fehler die jeweilige Comfort damit quittiert, muss am Gerät geprüft werden. Der Zugang zur WebUI erlaubt auch diesen Bedienvorgang. Für den Betrieb die WebUI-Anmeldung aktivieren.
+The WebUI is available in English and German. To change the language on first boot, open **Einstellungen → Allgemein → Sprache** and select **Englisch**.
 
-1. Der ESP übernimmt die Zielnummer der letzten erfolgreich gespeicherten Alarm-SMS als Absender der virtuellen Antwort. Er hält die Nummer und den Auftrag nur im RAM. Nach einem Neustart oder einer neuen Modemsitzung ist dafür wieder eine Alarm-SMS mit Stationsname und gültigem Ziel erforderlich.
-2. **Quittierung angefordert** bedeutet, dass eine Antwort bereitliegt. Beim nächsten passenden `AT+CMGL` gibt der ESP sie einmalig als ungelesene SMS mit Inhalt `1` aus. Am Prüfstand fragte die Comfort das Postfach im Textmodus etwa einmal pro Minute mit `AT+CMGL="ALL"` ab. Unterstützt sind Text- und PDU-Modus nach [TS 27.005](https://www.etsi.org/deliver/etsi_ts/127000_127099/127005/17.00.00_60/ts_127005v170000p.pdf#page=47). Das [SMS-DELIVER-Format](https://www.etsi.org/deliver/etsi_ts/123000_123099/123040/15.03.00_60/ts_123040v150300p.pdf#page=51) im PDU-Modus erfordert eine gültige ESP-Uhr.
-3. **Antwort-SMS übertragen** bestätigt die Ausgabe auf der seriellen Schnittstelle. Der ESP wartet auf eine neue Meldung derselben Station. **201** bestätigt nur den akustischen Alarm. **202** meldet eine Fehlerquittierung per SMS. Die Ursache kann weiter bestehen. Der ESP ordnet die Rückmeldung keinem einzelnen Alarm zu.
-4. Für die Abholung und die anschließende Rückmeldung gelten jeweils zwei Minuten. Geht nur **201** ein, bleibt **Ton quittiert (201)** nach Ablauf der Frist sichtbar. Das Dashboard weist dann zusätzlich auf die fehlende Fehlerquittierung (202) hin. Eine spätere 202 wird im Logbuch der KESSEL-Meldungen erfasst, dem abgelaufenen Vorgang aber nicht mehr zugeordnet. Es gibt keine automatische Wiederholung. Eine neue Alarm-SMS ersetzt den bisherigen Vorgang. Ein Stationswechsel vor der Abholung verwirft die ausstehende Antwort. Bei ausbleibender Bestätigung zuerst den Zustand an der Comfort prüfen. Empfangene Rückmeldungen stehen wie andere SMS unter **Meldungen**.
+### Dashboard
 
-## Prüfstand
+The **Alarm timeline** opens with **Unacknowledged** selected. Switch to **Acknowledged** or **All** to change the view. Select an alarm to expand the original SMS.
 
-Der Host-Test prüft die Alarmklassifizierung über die Gerätefamilien hinweg, die Bytefolgen des AT-Dialogs, das Auseinandernehmen von Sammelmeldungen sowie Speicherfehler, Abbruch, Überlänge und Timeout. Er prüft auch die Zuordnung von Entwarnungen, einzelne Quittierungen in Sammelmeldungen und die Zählung über die fünf sichtbaren Alarme hinaus. Für die Antwort-SMS prüft er Text- und PDU-Ausgabe, Doppelklick, Zeitablauf, Stationswechsel, Übertragungsfehler und die getrennten Rückmeldungen 201 und 202. Er verwendet keine Hardware.
+The counters cover every alarm event in the **last 24 stored SMS messages**. One SMS can contain multiple events. The timeline shows the five most recent alarms per status, grouped by the ESP32’s local date. When you confirm an alarm locally, the next older entry takes its place.
 
-    c++ -std=c++17 -Wall -Wextra -Werror -Iinclude src/kesselProtocol.cpp tests/kessel_protocol.cpp -o /tmp/kessel_protocol_test
-    /tmp/kessel_protocol_test
+Change the **Installation name** under **Settings → Device** to customise the dashboard title. The station name in the SMS stays the same. The ESP32 uses it to match alarms with clearance messages.
 
-Am Prüfstand mit der Staufix FKA Comfort lief der Modemcode auf dem Mac über USB-RS232. Nach einem Motorfehler (072) holte die Comfort die Antwort-SMS ab und forderte mit `AT+CMGD=1` deren Löschung an. Der Alarmton verstummte. Rund eine Minute später meldete die Comfort **201**. Motor und Sonde waren nicht angeschlossen. Die Fehler blieben sichtbar und innerhalb der Frist ging keine **202** ein. Die Fehlerquittierung ist mit angeschlossenem Motor und angeschlossener Sonde bei einer behebbaren Störung zu prüfen.
+### Messages, System and Logger
 
-Am Gerät sind Baudratenwechsel, Wiederanlauf nach getrenntem Neustart beider Seiten, NVS-Speicherung der Meldungen und Quittierungen über einen Neustart, Pushover sowie der Dauerlauf mit der Comfort zu prüfen. Für die Diagnose von **Modem Err2** bzw. **RS232-Fehler** den Zeitversatz zwischen den Geräten vor dem Lauf feststellen. Auch WLAN, W5500 und MQTT sind mit der tatsächlichen Platine zu prüfen.
+| Page | What you will find |
+| --- | --- |
+| **Messages** | The last 24 complete SMS messages survive a restart. **Alarms only** shows messages that contain at least one fault or warning. |
+| **System** | Network status, baud rate, serial errors, message storage and the number of messages overwritten since boot while awaiting delivery. |
+| **Logger** | System messages in RAM. Clearing the log leaves stored KESSEL messages intact. |
+| **Help** | Wiring, settings and a searchable message table. Try `72`, `072`, `E:072` or `motor`. |
 
-## Wokwi in VS Code
+<details>
+<summary>Which messages count as alarms?</summary>
 
-Den Projektordner in VS Code als Workspace öffnen. Benötigt werden PlatformIO und Wokwi für VS Code ab Version 5.0 mit aktivierter Lizenz.
+The firmware classifies 77 of the 127 distinct [TeleControl IDs](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=7) as faults or warnings. The dashboard, message filter, Pushover and the MQTT `alarm` field all use the same [classification](src/kesselProtocol.cpp).
 
-    pio run -e wokwi-esp32s3 -e wokwi-comfort
+| Category | Alarm IDs |
+| --- | --- |
+| Power, temperature, monitoring, level and logbook | 019–022, 025, 027–028, 031, 039–041, 043 |
+| Pumps and motors | 051–067 |
+| Backwater and flap | 071–072, 074–075, 077 |
+| Sensors | 091–097 |
+| SonicControl including early warnings | 113–120 |
+| Communication and LoRa | 131–133, 152 |
+| Actuators and E1/E2 expansion units | 251–252, 301–322 |
 
-Der Build erstellt das vollständige ESP32-S3-Flash-Image mit einer LittleFS-Testkonfiguration sowie die Firmware für die virtuelle Comfort auf einem ESP32-H2. Danach in der Befehlspalette **Wokwi: Start Simulator** wählen und den Simulator-Tab in VS Code sichtbar lassen. Die WebUI in einem separaten Browserfenster unter <http://kessel-telecontrol.localhost:8180/> öffnen. Die Subdomain lässt EspWebUI den WebSocket zum simulierten Gerät aufbauen.
+Other IDs, including unknown ones, remain visible as information. The original code `000` is preserved. Help lists both meanings of `351` from the KESSEL table.
 
-Die virtuelle Comfort startet bei 9600 Baud, schaltet nach der Modemantwort auf 115200 Baud um und sendet fünf Testmeldungen. Im Terminal **Wokwi Terminal: comfort** erscheint nach bestätigtem Empfang **Comfort: all 5 SMS accepted**. Bei leerem Speicher zeigt das Dashboard zunächst drei unquittierte Alarme. Rückstau (074) hat bereits eine Entwarnung (083). Nach **Lokal bestätigen** beim Motorfehler (072) sinkt der Zähler auf zwei und der Motorfehler erscheint im Filter **Quittiert**. Unter **Meldungen** erscheint außerdem die Sammelmeldung mit 000 und 004. Mit **Nur Alarme** bleiben die SMS zu 019, 072 und 074 sichtbar.
+</details>
 
-Nach der fünften Testmeldung **An der Comfort quittieren** auswählen und bestätigen. Die virtuelle Comfort prüft das Postfach alle acht Sekunden, löscht die abgeholte SMS mit `AT+CMGD=1` und simuliert nacheinander 201 und 202. Im Terminal erscheint **Comfort: simulated SMS acknowledgement 201 + 202**. Die Kombination aus 201 und 202 ist simuliert. Am realen Prüfstand wurde bisher nur 201 als Antwort auf die SMS beobachtet.
+## Acknowledging alarms
 
-MQTT und Pushover sind in der Testkonfiguration zunächst deaktiviert. Für einen lokalen MQTT-Test ist **host.wokwi.internal** als Broker-Host voreingetragen. Der Testaufbau verwendet digitale UART-Signale. W5500 und der elektrische RS232-Anschluss bleiben Prüfungen am Gerät. [Wokwi-Konfiguration für mehrere Boards](https://docs.wokwi.com/vscode/project-config#multiple-boards)
+| Action or message | Effect |
+| --- | --- |
+| **Confirm locally** | Marks a single event as acknowledged for all browsers. The ESP32 remembers this until the SMS is overwritten. It leaves the Comfort unit and message delivery unchanged. |
+| **Acknowledge on Comfort** | After confirmation, the ESP32 prepares a virtual reply SMS for the displayed station. The reply may acknowledge several faults. The local counter stays the same. |
+| **Cleared** | The same station reported the end of a condition. The ESP32 pairs power failure (`019`) with `042` and backwater (`074`) with `083`. |
+
+When the controller detects backwater, it sends `074`. Confirming it locally moves the event to **Acknowledged**. The dashboard adds the clearance time only when the controller sends `083`. A clearance can also arrive before you acknowledge the event locally.
+
+### Reading the Comfort response
+
+Check the station name before sending a reply. The [SMS acknowledgement](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=7) applies to the whole station. You cannot select an individual fault.
+
+1. **Acknowledgement requested** means the reply is waiting for the controller to collect it.
+2. **Reply SMS sent** confirms transmission over the serial port. The controller has yet to confirm the result.
+3. **Buzzer silenced (`201`)** confirms only that the audible alarm stopped. **Fault acknowledged (`202`)** confirms a fault acknowledgement. The underlying fault may still be present.
+
+The controller has two minutes to collect the reply and another two minutes to respond. If only `201` arrives, the status remains visible with a note that `202` was missing. Late responses appear under **Messages**. The ESP32 does not retry the request automatically.
+
+After a restart or a new modem session, the ESP32 needs a new alarm SMS with a station name and valid destination. A new alarm SMS replaces the current request. A station change before collection cancels a pending reply.
+
+## MQTT
+
+Enable MQTT under **Settings → Integrations**. Enter the broker, port and credentials if required. With the default base topic, subscribe to `esp-kessel-telecontrol/sms` to receive one JSON message per SMS at **QoS 1**.
+
+```json
+{
+  "sequence": 4,
+  "received_at": 1798271531,
+  "text": "von: Keller E:072(Motorfehler)",
+  "station": "Keller",
+  "events": [
+    { "event_id": "072", "event_text": "Motorfehler", "alarm": true }
+  ]
+}
+```
+
+`sequence` is the local SMS number. `received_at` contains Unix time in seconds (UTC) or `null` if the ESP32 clock was unset at reception. The `events` array can contain multiple entries. Treat `event_id` as a string to preserve leading zeros. The original SMS text is preserved in the language of the controller.
+
+## Home Assistant
+
+1. Connect the ESP32 and the [Home Assistant MQTT integration](https://www.home-assistant.io/integrations/mqtt/) to the same broker. Use a distinct MQTT base topic and hostname for each ESP32.
+2. Enable discovery under **Settings → Integrations → Home Assistant**. Match the discovery prefix configured in Home Assistant (default `homeassistant`) and choose a device name.
+3. Open **Settings → Devices & services → MQTT** in Home Assistant. The ESP32 appears as one device with 17 entities. Renaming it preserves its device identifier.
+
+![Home Assistant showing a power failure, cleared backwater and six unacknowledged alarms](Doc/home-assistant.png)
+
+*In this Wokwi example, the station has already reported that the backwater ended (`083`), so “Rückstau gemeldet” shows “OK”. The count of six includes all stored alarm events still awaiting local acknowledgement. Both screenshots show Home Assistant in German.*
+
+<details>
+<summary>Show events and diagnostics in Home Assistant</summary>
+
+<img src="Doc/home-assistant-diagnostics.png" width="400" alt="Home Assistant showing an alarm event, recent AT traffic and an online ESP">
+
+“ESP erreichbar” shows whether the ESP is connected to the MQTT broker. “AT-Dialog aktiv” indicates recent RS232 communication from the Comfort controller.
+
+</details>
+
+| Entities | Meaning |
+| --- | --- |
+| Unacknowledged alarms, unacknowledged alarm | Count of locally unacknowledged alarms in the last 24 SMS messages and a binary sensor indicating whether any remain. |
+| Backwater reported, power failure reported | Each follows the most recent matching report from the station in the latest SMS. Codes `074` and `019` set the respective states, while `083` and `042` clear them. Without a station name or matching report, the state is unknown. |
+| Station, last message, last message ID, last received | For multiple codes, the sensors show the final code and its text. The timestamp is unknown if the clock was unset at reception. |
+| Comfort acknowledgement | Tracks the reply SMS. Code `201` confirms only that the buzzer was silenced. Use the WebUI to acknowledge alarms. |
+| New message | One event per code with type `alarm`, `info` or `clear`. An SMS without a recognised code produces one informational event. |
+| Diagnostics | ESP connectivity, AT traffic, serial errors, lost deliveries, firmware version, network and IP address. |
+
+**Automation example**
+
+Send a notification when “Backwater reported” turns on. A local acknowledgement leaves that sensor unchanged. A separate alert can report prolonged loss of AT traffic while the ESP remains online. The AT sensor turns off after 15 seconds without a command.
+
+The broker retains the current state on `<base>/ha/state` and availability on `<base>/status`. Events on `<base>/ha/event` are live only. Use `sequence` and `index` to identify a code within its SMS. Replaying queued messages on `<base>/sms` does not generate fresh live events. Check the alarm count as well when recovering from an outage.
+
+The ESP announces the device on connection and when it receives `online` on `<discovery prefix>/status`. To remove the device, disable Home Assistant in the WebUI while both the ESP and Home Assistant are connected to the broker. The integration is read-only.
+
+## Pushover
+
+Enter your [app token and user key](https://pushover.net/api) under **Settings → Integrations → Pushover**. Choose **Alarms** for faults and warnings or **Alarms + Info** for every SMS, including unknown codes. HTTPS delivery requires the ESP32 clock to be set correctly.
+
+### During a network outage
+
+The ESP32 confirms receipt to the Comfort unit only after saving the SMS locally. It retries pending deliveries when connectivity returns, provided the service was enabled at reception, remains enabled and the SMS is still in storage. Once all 24 slots are full, the next message replaces the oldest one, even if delivery is pending. A restart or lost connection can result in duplicate deliveries.
+
+## Updates and backups
+
+Select the version number to read the release notes. When you open the WebUI, your browser checks GitHub directly for the latest public release and caches the result locally for six hours. **Check again** refreshes it immediately. An amber dot appears only when a newer version is available. **Go to update tools** opens the Tools page, where you can start the installation yourself.
+
+Use **Tools** to export or import `config.json`, or create and restore a backup on the device. Keep the file private. The ESP32 stores KESSEL messages separately from the configuration.
+
+For a local firmware update, build the matching board variant and select its `.pio/build/esp32/firmware.bin`, `.pio/build/esp32s3/firmware.bin` or `.pio/build/esp32c3/firmware.bin` file under **Tools**.
+
+When an older configuration lacks `kessel.name`, the firmware updates the original ESP-Kessel-FKA default hostname and MQTT base topic. Custom values and local acknowledgements are preserved.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| **Not configured** | Are RX and TX valid, different and unused by other peripherals? Restart the ESP32 after changing the pins. |
+| **Waiting for AT traffic** | Check the modem type, port and signal direction. This status appears after 15 seconds without an AT command. |
+| **AT traffic active**, but no SMS | Check the SMS destination and enabled message types on the controller. Check storage availability under **System**. |
+| **Acknowledge on Comfort** is missing | Check whether the ESP32 has received an alarm SMS with a station name and valid destination in the current modem session. |
+| Messages appear locally but not on your phone | Check network connectivity, the ESP32 clock, Pushover credentials and the selected filter. |
+
+-----
+
+[MIT licence](LICENSE) · [Back to contents](#table-of-contents)
