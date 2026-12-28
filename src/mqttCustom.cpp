@@ -2,6 +2,7 @@
 #include <atomic>
 #include <kessel.h>
 #include <mqtt.h>
+#include <mqttDiscovery.h>
 
 namespace {
 std::atomic<uint16_t> acknowledgement{0};
@@ -9,6 +10,11 @@ uint16_t packet = 0;
 uint32_t sequence = 0;
 bool delivered = false;
 uint32_t retryAt = 0;
+}
+
+void mqttCustomMessage(const char *topic, const char *payload, size_t length) {
+  // The only subscription is the HA birth topic. Never accept device commands.
+  if (length == 6 && !memcmp(payload, "online", 6)) mqttDiscoveryBirth(topic);
 }
 
 void mqttCustomPublished(uint16_t packetId) {
@@ -19,10 +25,12 @@ void mqttCustomConnected() {
   packet = 0;
   acknowledgement.store(0);
   mqttPublish(addTopic("/status"), "online", true);
+  mqttDiscoveryConnected();
 }
 
 void mqttCustomCyclic() {
   if (!mqttIsConnected()) return;
+  mqttDiscoveryCyclic();
 
   if (packet && acknowledgement.exchange(0) == packet) {
     packet = 0;

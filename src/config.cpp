@@ -6,7 +6,7 @@
 
 /* D E C L A R A T I O N S ****************************************************/
 
-const int CFG_VERSION = 1;
+const int CFG_VERSION = 2;
 
 char filename[24] = {"/config.json"};
 bool setupMode;
@@ -275,6 +275,9 @@ bool configSaveToFile() {
 
   doc["mqtt"]["topic"] = config.mqtt.topic;
   doc["mqtt"]["port"] = config.mqtt.port;
+  doc["mqtt"]["ha_enable"] = config.mqtt.ha_enable;
+  doc["mqtt"]["ha_topic"] = config.mqtt.ha_topic;
+  doc["mqtt"]["ha_device"] = config.mqtt.ha_device;
 
   doc["ntp"]["enable"] = config.ntp.enable;
   doc["ntp"]["server"] = config.ntp.server;
@@ -466,6 +469,13 @@ void configLoadFromFile() {
 
     EspStrUtil::readJSONstring(config.mqtt.topic, sizeof(config.mqtt.topic), doc["mqtt"]["topic"]);
     loadCfg(config.mqtt.port, doc["mqtt"]["port"]);
+    config.mqtt.ha_enable = doc["mqtt"]["ha_enable"] | false;
+    const char *prefix = doc["mqtt"]["ha_topic"] | "";
+    const char *device = doc["mqtt"]["ha_device"] | "";
+    if (*prefix && strlen(prefix) < sizeof(config.mqtt.ha_topic) && !strpbrk(prefix, "+#")) {
+      strcpy(config.mqtt.ha_topic, prefix);
+    }
+    if (*device && strlen(device) < sizeof(config.mqtt.ha_device)) strcpy(config.mqtt.ha_device, device);
 
     loadCfg(config.ntp.enable, doc["ntp"]["enable"]);
     EspStrUtil::readJSONstring(config.ntp.server, sizeof(config.ntp.server), doc["ntp"]["server"]);

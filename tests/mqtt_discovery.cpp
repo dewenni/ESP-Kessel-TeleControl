@@ -1,0 +1,175 @@
+// Exercise production discovery, protocol and SMS publishing with an in-memory broker.
+#include <basics.h>
+#include <WiFiMgn.h>
+#include <kessel.h>
+#include <cassert>
+#include <map>
+#include <vector>
+
+s_config config{};
+s_wifi wifi{true, -34, 85, "192.0.2.1"};
+
+namespace {
+KesselRecord records[KESSEL_RECORD_LIMIT]{};
+KesselModem modem([](const char *) { return true; }, [](uint32_t) { return true; }, [](const char *) { return true; });
+uint32_t latest = 0, revision = 0, sent = 0;
+bool storage = true;
+std::string subscription;
+std::map<std::string, std::string> messages;
+std::vector<std::string> events;
+const std::string state = KESSEL_MQTT_TOPIC "/ha/state";
+const std::string discovery = "homeassistant/device/kessel_112233445566/config";
+
+void cycle() {
+  tick += 1100;
+  mqttCustomCyclic();
+}
+
+void sms(const char *text) {
+  auto &record = records[latest++ % KESSEL_RECORD_LIMIT];
+  record = {};
+  record.sequence = latest;
+  record.receivedAt = 1798271531;
+  strcpy(record.text, text);
+  cycle();
+}
+
+JsonDocument parse(const std::string &value) {
+  JsonDocument doc;
+  assert(!deserializeJson(doc, value));
+  return doc;
+}
+} // namespace
+
+const KesselModem &kesselModem() { return modem; }
+uint32_t kesselLatestSequence() { return latest; }
+uint32_t kesselAckRevision() { return revision; }
+uint32_t kesselLostDeliveries() { return 0; }
+bool kesselUartActive() { return true; }
+bool kesselStorageAvailable() { return storage; }
+const KesselRecord *kesselRecord(uint32_t s) {
+  return s && s <= latest && latest - s < KESSEL_RECORD_LIMIT ? &records[(s - 1) % KESSEL_RECORD_LIMIT] : nullptr;
+}
+const KesselRecord *kesselNextPending(KesselDelivery) { return nullptr; }
+bool kesselMarkDelivered(uint32_t, KesselDelivery) { return true; }
+
+bool mqttIsConnected() { return true; }
+uint16_t mqttPublishQoS1(const char *, const char *) { return 1; }
+const char *addTopic(const char *suffix) {
+  static std::string topic;
+  topic = std::string(config.mqtt.topic) + suffix;
+  return topic.c_str();
+}
+void mqttSubscribe(const char *topic) { subscription = topic; }
+void mqttUnsubscribe(const char *topic) {
+  assert(subscription == topic);
+  subscription.clear();
+}
+bool mqttPublish(const char *topic, const char *payload, boolean retained) {
+  ++sent;
+  if (std::string(topic) == KESSEL_MQTT_TOPIC "/ha/event") {
+    assert(!retained);
+    events.emplace_back(payload);
+  }
+  if (topic == state) assert(retained);
+  messages[topic] = payload;
+  return true;
+}
+
+int main() {
+  config.mqtt.enable = true;
+  mqttCustomConnected();
+  cycle();
+  assert(sent == 1 && subscription.empty()); // Just the existing online status.
+  config.mqtt.ha_enable = true;
+  cycle();
+  assert(subscription == "homeassistant/status");
+  const auto initial = parse(messages.at(discovery));
+  assert(initial["components"].size() == 17);
+  assert(initial["components"]["message"]["state_topic"] == KESSEL_MQTT_TOPIC "/ha/event");
+  assert(initial["state_topic"] == state);
+  assert(parse(messages.at(state))["backwater"].isNull());
+  assert(parse(messages.at(state))["received_at"].isNull());
+
+  modem.begin(tick);
+  for (const auto byte : std::string("AT\r")) modem.receive(byte, ++tick);
+  cycle();
+  assert(parse(messages.at(state))["rs232"] == "ON");
+  tick += 15000;
+  cycle();
+  assert(parse(messages.at(state))["rs232"] == "OFF");
+
+  const auto before = sent;
+  mqttCustomMessage("other/status", "online", 6);
+  cycle();
+  mqttCustomMessage("homeassistant/status", "offline", 7);
+  cycle();
+  assert(sent == before);
+  mqttCustomMessage("homeassistant/status", "online", 6);
+  cycle();
+  assert(sent == before + 2);
+
+  sms("von: A E:074(Backwater)E:019(Power failure)E:072(Motor)");
+  assert(events.size() == 3 && parse(events[0])["event_type"] == "alarm");
+  assert(parse(events[2])["index"] == 2);
+  assert(parse(messages.at(state))["unacknowledged"] == 3);
+  assert(parse(messages.at(state))["last_id"] == "072");
+  assert(parse(messages.at(state))["received_at"] == "2026-12-26T07:52:11Z");
+  records[0].acknowledged = 7;
+  ++revision;
+  cycle();
+  assert(parse(messages.at(state))["alarm"] == "OFF");
+  assert(parse(messages.at(state))["backwater"] == "ON");
+  sms("von: A E:201(Tone)");
+  assert(parse(messages.at(state))["power_failure"] == "ON");
+  assert(parse(events.back())["event_type"] == "info");
+  sms("von: B E:083(Clear)");
+  assert(parse(messages.at(state))["power_failure"].isNull());
+  sms("von: A E:004(Tone)");
+  assert(parse(messages.at(state))["backwater"] == "ON");
+  sms("von: A E:042(Restored)E:083(Clear)");
+  assert(parse(events.back())["event_type"] == "clear");
+  assert(parse(messages.at(state))["power_failure"] == "OFF");
+  assert(parse(messages.at(state))["backwater"] == "OFF");
+  sms("E:074(No station)");
+  assert(parse(messages.at(state))["backwater"].isNull());
+
+  const auto count = events.size();
+  mqttCustomConnected();
+  cycle();
+  assert(events.size() == count);
+  const auto feed = [](const std::string &bytes) {
+    for (const auto byte : bytes) modem.receive(byte, ++tick);
+    cycle();
+  };
+  feed("AT+CMGS=\"+49123\"\rvon: A E:072(Motor)\032");
+  assert(modem.requestAck(tick));
+  feed("AT+CMGL=4\r");
+  feed("AT+CMGS=\"+49123\"\rvon: A E:201(Ton)\032");
+  assert(parse(messages.at(state))["ack_code"] == "tone");
+  feed("AT+CMGS=\"+49123\"\rvon: A E:202(Fehler)\032");
+  assert(parse(messages.at(state))["ack_code"] == "confirmed");
+  assert(parse(messages.at(state))["alarm"] == "ON");
+  strcpy(config.mqtt.ha_device, "New name");
+  config.lang = 1;
+  cycle();
+  const auto renamed = parse(messages.at(discovery));
+  assert(renamed["device"]["name"] == "New name");
+  assert(renamed["components"]["alarm"]["uniq_id"] == initial["components"]["alarm"]["uniq_id"]);
+  assert(renamed["components"]["last_id"]["name"] == "Last message ID");
+  strcpy(config.mqtt.ha_topic, "test");
+  cycle();
+  assert(messages.at(discovery).empty() && subscription == "test/status");
+
+  for (size_t i = 0; i < KESSEL_RECORD_LIMIT; ++i) sms("von: A E:072(Motor)");
+  assert(parse(messages.at(state))["unacknowledged"] == KESSEL_RECORD_LIMIT);
+  assert(parse(messages.at(state))["backwater"].isNull());
+  storage = false;
+  ++revision;
+  cycle();
+  assert(parse(messages.at(state))["alarm"].isNull());
+  config.mqtt.ha_enable = false;
+  cycle();
+  assert(subscription.empty() && messages.at(state).empty());
+  assert(messages.at("test/device/kessel_112233445566/config").empty());
+}

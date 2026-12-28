@@ -57,6 +57,9 @@ struct s_cfg_mqtt {
   char password[128];
   char topic[128] = KESSEL_MQTT_TOPIC;
   uint16_t port = 1883;
+  bool ha_enable = false;
+  char ha_topic[64] = "homeassistant";
+  char ha_device[64] = KESSEL_HOSTNAME;
 };
 
 struct s_cfg_ntp {

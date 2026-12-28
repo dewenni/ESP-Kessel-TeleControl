@@ -8,6 +8,8 @@ constexpr size_t KESSEL_SMS_SIZE = 320;
 
 enum class ComfortAck { Unavailable, Ready, Queued, Sent, ToneConfirmed, ToneOnly, Confirmed, Expired, Unconfirmed, Failed };
 
+const char *comfortAckName(ComfortAck state);
+
 class KesselModem {
 public:
   KesselModem(bool (*writeReply)(const char *), bool (*changeBaud)(uint32_t), bool (*saveSms)(const char *));
@@ -20,6 +22,7 @@ public:
   const char *ackStation() const { return station; }
   bool canRequestAck() const;
   bool hasTraffic() const { return heardCommand; }
+  bool trafficActive(uint32_t now) const;
   uint32_t lastTraffic() const { return lastCommand; }
   uint32_t baudrate() const { return baud; }
   uint32_t errors() const { return errorCount; }
@@ -63,8 +66,10 @@ struct KesselEvent {
 };
 
 bool nextKesselEvent(const char *&cursor, KesselEvent &event);
+std::string_view kesselStationName(const char *sms);
 void kesselStation(const char *sms, char *station, size_t capacity);
 bool kesselIsAlarm(const char *id);
+std::string_view kesselClearedAlarm(std::string_view id);
 bool kesselHasAlarm(const char *sms);
 
 // Even an empty event E:019() occupies seven bytes.

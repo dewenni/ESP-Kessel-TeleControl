@@ -189,6 +189,21 @@ void webCallback(const char *elementId, const char *value) {
   if (strcmp(elementId, "cfg_mqtt_password") == 0) {
     snprintf(config.mqtt.password, sizeof(config.mqtt.password), "%s", value);
   }
+  if (strcmp(elementId, "cfg_mqtt_ha_enable") == 0) {
+    config.mqtt.ha_enable = EspStrUtil::stringToBool(value);
+  }
+  if (strcmp(elementId, "cfg_mqtt_ha_topic") == 0) {
+    if (strlen(value) < sizeof(config.mqtt.ha_topic) && !strpbrk(value, "+#")) {
+      strcpy(config.mqtt.ha_topic, *value ? value : "homeassistant");
+    }
+    webUI.wsUpdateWebText(elementId, config.mqtt.ha_topic, true);
+  }
+  if (strcmp(elementId, "cfg_mqtt_ha_device") == 0) {
+    if (strlen(value) < sizeof(config.mqtt.ha_device)) {
+      strcpy(config.mqtt.ha_device, *value ? value : KESSEL_HOSTNAME);
+    }
+    webUI.wsUpdateWebText(elementId, config.mqtt.ha_device, true);
+  }
   // Pushover
   if (strcmp(elementId, "cfg_pushover_enable") == 0) {
     config.pushover.enable = EspStrUtil::stringToBool(value);

@@ -75,9 +75,12 @@ bool mqttIsConnecting() {
   return mqttReconnectRequested || (!mqttTransportDisconnected.load() && !mqttIsConnected());
 }
 
-void mqttPublish(const char *topic, const char *payload, boolean retained) {
-  mqtt_client.publish(topic, 0, retained, payload);
+bool mqttPublish(const char *topic, const char *payload, boolean retained) {
+  return mqtt_client.publish(topic, 0, retained, payload) != 0;
 }
+
+void mqttSubscribe(const char *topic) { mqtt_client.subscribe(topic, 0); }
+void mqttUnsubscribe(const char *topic) { mqtt_client.unsubscribe(topic); }
 
 uint16_t mqttPublishQoS1(const char *topic, const char *payload) {
   return mqtt_client.publish(topic, 1, false, payload);
@@ -127,6 +130,10 @@ void mqttSetup() {
   mqtt_client.onConnect(onMqttConnect);
   mqtt_client.onDisconnect(onMqttDisconnect);
   mqtt_client.onPublish(mqttCustomPublished);
+  mqtt_client.onMessage([](char *topic, char *payload, AsyncMqttClientMessageProperties,
+                           size_t length, size_t index, size_t total) {
+    if (!index && length == total) mqttCustomMessage(topic, payload, length);
+  });
   mqttApplySettings();
   mqtt_client.setKeepAlive(10);
   mqtt_client.setCleanSession(true);

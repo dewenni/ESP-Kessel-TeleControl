@@ -398,6 +398,34 @@
                 name="mqtt_password" />
             </details>
 <hr />
+<details name="settings-integrations" id="p12_ha_settings">
+              <summary>Home Assistant</summary>
+              <div class="section-header">
+                <label for="cfg_mqtt_ha_enable" data-i18n="activate"></label>
+                <input
+                  name="mqtt_ha_enable"
+                  type="checkbox"
+                  role="switch"
+                  id="cfg_mqtt_ha_enable" />
+              </div>
+              <p><small data-i18n="ha_mqtt_hint"></small></p>
+              <p id="p12_ha_mqtt_warning" hidden>
+                <small><span data-i18n="ha_mqtt_disabled"></span> <a href="#p12_mqtt_settings" id="p12_ha_mqtt_link" data-i18n="ha_mqtt_open"></a></small>
+              </p>
+              <label for="cfg_mqtt_ha_topic" data-i18n="ha_discovery_topic"></label>
+              <input
+                type="text"
+                id="cfg_mqtt_ha_topic"
+                maxlength="63" placeholder="homeassistant"
+                name="mqtt_ha_topic" />
+              <label for="cfg_mqtt_ha_device" data-i18n="ha_device_name"></label>
+              <input
+                type="text"
+                id="cfg_mqtt_ha_device"
+                maxlength="63" placeholder="ESP-Kessel-TeleControl"
+                name="mqtt_ha_device" />
+            </details>
+<hr />
 <details name="settings-integrations">
               <summary data-i18n="pushover"></summary>
               <div class="section-header">

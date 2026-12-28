@@ -21,21 +21,6 @@ void receivedTime(JsonObject entry, const KesselRecord &record, const char *fiel
   if (strftime(value, sizeof(value), "%Y-%m-%d %H:%M:%S", &local)) entry[field] = value;
 }
 
-const char *comfortAckName(ComfortAck state) {
-  switch (state) {
-  case ComfortAck::Ready: return "ready";
-  case ComfortAck::Queued: return "queued";
-  case ComfortAck::Sent: return "sent";
-  case ComfortAck::ToneConfirmed: return "tone";
-  case ComfortAck::ToneOnly: return "toneOnly";
-  case ComfortAck::Confirmed: return "confirmed";
-  case ComfortAck::Expired: return "expired";
-  case ComfortAck::Unconfirmed: return "unconfirmed";
-  case ComfortAck::Failed: return "failed";
-  default: return "unavailable";
-  }
-}
-
 void updateKesselMessages() {
   const uint32_t latest = kesselLatestSequence();
   JsonDocument doc;
@@ -202,7 +187,7 @@ void updateSystemInfoElements() {
   if (active && modem.hasTraffic()) {
     const auto seconds = (millis() - modem.lastTraffic()) / 1000;
     snprintf(age, sizeof(age), "%lu s", static_cast<unsigned long>(seconds));
-    status = seconds < 15 ? (german ? "AT-Dialog aktiv" : "AT traffic active")
+    status = modem.trafficActive(millis()) ? (german ? "AT-Dialog aktiv" : "AT traffic active")
                           : (german ? "Warte auf AT-Dialog" : "Waiting for AT traffic");
   }
   webUI.addJson(jsonDoc, "p01_rs232_status", status);

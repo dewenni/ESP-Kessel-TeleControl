@@ -10,6 +10,8 @@ bool mqttIsReconnecting();
 bool mqttIsConnecting();
 bool mqttIsConnected();
 const char *mqttGetLastError();
-void mqttPublish(const char *topic, const char *payload, boolean retained);
+bool mqttPublish(const char *topic, const char *payload, boolean retained);
+void mqttSubscribe(const char *topic);
+void mqttUnsubscribe(const char *topic);
 
 uint16_t mqttPublishQoS1(const char *topic, const char *payload);

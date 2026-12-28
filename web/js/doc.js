@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initMobileNavigation();
   initInformationPages();
   initMqttConnectionStatus();
+  initHomeAssistantSettings();
   initWiFiApDialog();
   initWiFiSsidDialog();
 

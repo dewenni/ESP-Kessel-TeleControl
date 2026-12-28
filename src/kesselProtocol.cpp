@@ -15,13 +15,31 @@ constexpr uint32_t commandTimeout = 1000;
 constexpr uint32_t smsTimeout = 10000;
 
 constexpr uint32_t ackTimeout = 120000;
-std::string_view stationName(const char *sms);
 
 bool digit(char byte) { return byte >= '0' && byte <= '9'; }
 }
 
 KesselModem::KesselModem(bool (*writeReply)(const char *), bool (*changeBaud)(uint32_t), bool (*saveSms)(const char *))
     : reply(writeReply), setBaud(changeBaud), store(saveSms) {}
+
+const char *comfortAckName(ComfortAck state) {
+  switch (state) {
+  case ComfortAck::Ready: return "ready";
+  case ComfortAck::Queued: return "queued";
+  case ComfortAck::Sent: return "sent";
+  case ComfortAck::ToneConfirmed: return "tone";
+  case ComfortAck::ToneOnly: return "toneOnly";
+  case ComfortAck::Confirmed: return "confirmed";
+  case ComfortAck::Expired: return "expired";
+  case ComfortAck::Unconfirmed: return "unconfirmed";
+  case ComfortAck::Failed: return "failed";
+  default: return "unavailable";
+  }
+}
+
+bool KesselModem::trafficActive(uint32_t now) const {
+  return heardCommand && now - lastCommand < idleBeforeProbe;
+}
 
 void KesselModem::begin(uint32_t now) {
   lastCommand = lastSwitch = now;
@@ -69,7 +87,7 @@ void KesselModem::expireAck(uint32_t now) {
 
 void KesselModem::observeSms(const char *text, uint32_t now) {
   expireAck(now);
-  const auto name = stationName(text);
+  const auto name = kesselStationName(text);
   if (kesselHasAlarm(text)) {
     // A reply cannot select an individual fault. A new alarm needs a fresh decision.
     resetAck();
@@ -273,8 +291,7 @@ bool nextKesselEvent(const char *&cursor, KesselEvent &event) {
   return false;
 }
 
-namespace {
-std::string_view stationName(const char *sms) {
+std::string_view kesselStationName(const char *sms) {
   if (strncmp(sms, "von:", 4) != 0) return {};
   const char *start = sms + 4;
   while (*start == ' ' || *start == '\t') ++start;
@@ -285,11 +302,10 @@ std::string_view stationName(const char *sms) {
   while (end > start && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n')) --end;
   return {start, static_cast<size_t>(end - start)};
 }
-}
 
 void kesselStation(const char *sms, char *station, size_t capacity) {
   if (!capacity) return;
-  const auto name = stationName(sms).substr(0, capacity - 1);
+  const auto name = kesselStationName(sms).substr(0, capacity - 1);
   if (!name.empty()) name.copy(station, name.size());
   station[name.size()] = '\0';
 }
@@ -310,6 +326,10 @@ bool kesselIsAlarm(const char *id) {
          (code >= 301 && code <= 322);                         // Expansion units E1/E2
 }
 
+std::string_view kesselClearedAlarm(std::string_view id) {
+  return id == "042" ? "019" : id == "083" ? "074" : "";
+}
+
 bool kesselHasAlarm(const char *sms) {
   KesselEvent event;
   while (nextKesselEvent(sms, event)) {
@@ -327,12 +347,12 @@ uint64_t kesselAlarmBit(const char *sms, uint8_t eventIndex) {
 }
 
 void KesselRecentAlarms::add(const char *sms, uint32_t sequence, uint64_t acknowledged, bool showAcknowledged) {
-  const auto station = stationName(sms);
+  const auto station = kesselStationName(sms);
   KesselEvent event;
   for (uint8_t index = 0; nextKesselEvent(sms, event); ++index) {
     const std::string_view id(event.id);
     // TeleControl events for power restoration and end of backwater.
-    const std::string_view clears = id == "042" ? "019" : id == "083" ? "074" : "";
+    const auto clears = kesselClearedAlarm(id);
     if (!station.empty() && !clears.empty()) {
       for (size_t i = 0; i < count; ++i) {
         auto &alarm = entries[i];

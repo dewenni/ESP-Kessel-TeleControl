@@ -57,6 +57,24 @@ function initPageHeader() {
   update();
 }
 
+function initHomeAssistantSettings() {
+  const mqtt = document.getElementById("cfg_mqtt_enable");
+  const section = document.getElementById("p12_ha_settings");
+  const update = () => {
+    document.getElementById("p12_ha_mqtt_warning").hidden = mqtt.checked;
+  };
+  mqtt.addEventListener("change", update);
+  section.addEventListener("toggle", update);
+  document.getElementById("p12_ha_mqtt_link").addEventListener("click", event => {
+    event.preventDefault();
+    const target = document.getElementById("p12_mqtt_settings");
+    target.open = true;
+    target.scrollIntoView({ block: "nearest" });
+    mqtt.focus({ preventScroll: true });
+  });
+  update();
+}
+
 function initMqttConnectionStatus() {
   const input = document.getElementById("p12_mqtt_connection");
   const state = document.getElementById("p12_mqtt_connection_state");

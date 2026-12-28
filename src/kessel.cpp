@@ -14,6 +14,7 @@ bool uartActive = false;
 QueueHandle_t uartEvents;
 KesselRecord records[KESSEL_RECORD_LIMIT]{};
 uint32_t lastSequence = 0;
+uint32_t ackRevision = 0;
 uint32_t rxBytes = 0, txBytes = 0, lostDeliveries = 0;
 
 size_t slot(uint32_t sequence) { return (sequence - 1) % KESSEL_RECORD_LIMIT; }
@@ -139,6 +140,7 @@ uint32_t kesselRxBytes() { return rxBytes; }
 uint32_t kesselTxBytes() { return txBytes; }
 uint32_t kesselLostDeliveries() { return lostDeliveries; }
 uint32_t kesselLatestSequence() { return lastSequence; }
+uint32_t kesselAckRevision() { return ackRevision; }
 
 const KesselRecord *kesselRecord(uint32_t sequence) {
   if (!sequence) return nullptr;
@@ -178,6 +180,7 @@ bool kesselAcknowledge(uint32_t sequence, uint8_t eventIndex) {
   const size_t index = slot(sequence);
   if (!writeRecord(index, updated)) return false;
   records[index] = updated;
+  ++ackRevision;
   return true;
 }
 

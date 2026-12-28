@@ -25,6 +25,7 @@ uint32_t kesselLostDeliveries();
 const KesselRecord *kesselRecord(uint32_t sequence);
 const KesselRecord *kesselNextPending(KesselDelivery destination);
 uint32_t kesselLatestSequence();
+uint32_t kesselAckRevision();
 bool kesselMarkDelivered(uint32_t sequence, KesselDelivery destination);
 bool kesselAcknowledge(uint32_t sequence, uint8_t eventIndex);
 bool kesselRequestComfortAck(uint32_t sequence);
