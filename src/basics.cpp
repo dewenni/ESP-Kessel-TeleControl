@@ -96,11 +96,15 @@ void setupETH() {
 
   Network.onEvent(onEthEvent);
 
-  // Use the native ESP-IDF SPI driver on SPI3 (the ESP32's previous VSPI bus).
-  // Let ETH initialize the bus; do not also call Arduino SPI.begin() on it.
+  // ETH owns the bus. The C3 only exposes SPI2 for general-purpose use.
+#if CONFIG_IDF_TARGET_ESP32C3
+  constexpr auto host = SPI2_HOST;
+#else
+  constexpr auto host = SPI3_HOST;
+#endif
   ESP_LOGI(TAG, "ETH W5500: native ESP-IDF SPI, 8 MHz");
   if (!ETH.begin(ETH_PHY_TYPE, ETH_PHY_ADDR, config.eth.gpio_cs, config.eth.gpio_irq, config.eth.gpio_rst,
-                 SPI3_HOST, config.eth.gpio_sck, config.eth.gpio_miso, config.eth.gpio_mosi, 8)) {
+                 host, config.eth.gpio_sck, config.eth.gpio_miso, config.eth.gpio_mosi, 8)) {
     ESP_LOGE(TAG, "ETH initialization failed (W5500 SPI: 8 MHz)");
     return;
   }

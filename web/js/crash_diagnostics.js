@@ -82,7 +82,9 @@ function initCrashDiagnostics() {
         summary.hidden = true; summary.textContent = ""; result = "crash_erased";
       } else {
         const info = await request("info", password);
-        summary.textContent = info.task ? `${info.reason || ""}\nTask: ${info.task}\nPC: 0x${info.pc.toString(16)}\nELF SHA256: ${info.sha256}\nBacktrace: ${(info.backtrace || []).map(pc => "0x" + pc.toString(16)).join(" ")}${info.corrupted ? "\n" + text("crash_trace_corrupt") : ""}` : "";
+        summary.textContent = info.task ? `${info.reason || ""}\nTask: ${info.task}\nPC: 0x${info.pc.toString(16)}\nELF SHA256: ${info.sha256}` : "";
+        if (info.backtrace?.length) summary.textContent += "\nBacktrace: " + info.backtrace.map(pc => "0x" + pc.toString(16)).join(" ");
+        if (info.corrupted) summary.textContent += "\n" + text("crash_trace_corrupt");
         summary.hidden = !summary.textContent;
         if (index === 1) {
           if (info.state !== "crash_available" || !Number.isInteger(info.size) || info.size <= 0 || info.size > 65536)

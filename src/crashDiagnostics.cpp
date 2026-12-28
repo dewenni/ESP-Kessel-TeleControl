@@ -113,9 +113,12 @@ void crashDiagnosticsReply(uint32_t clientId, const char *request) {
       reply["task"] = summary.exc_task;
       reply["pc"] = summary.exc_pc;
       reply["sha256"] = reinterpret_cast<const char *>(summary.app_elf_sha256);
+#if CONFIG_IDF_TARGET_ARCH_XTENSA
+      // RISC-V provides raw stack bytes instead of decoded return addresses.
       JsonArray trace = reply["backtrace"].to<JsonArray>();
       for (size_t i = 0; i < std::min(size_t(summary.exc_bt_info.depth), size_t(16)); ++i) trace.add(summary.exc_bt_info.bt[i]);
       reply["corrupted"] = summary.exc_bt_info.corrupted;
+#endif
     }
   }
   if (error) reply["error"] = error;
