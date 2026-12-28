@@ -386,6 +386,7 @@ void AsyncMqttClient::_addFront(AsyncMqttClientInternals::OutPacket* packet) {
   _handleQueue();
 }
 
+// Transfers ownership. _handleQueue() may send and delete a QoS 0 packet before we return.
 void AsyncMqttClient::_addBack(AsyncMqttClientInternals::OutPacket* packet) {
   SEMAPHORE_TAKE();
   log_i("new back #%u", packet->packetType());
@@ -738,8 +739,9 @@ uint16_t AsyncMqttClient::subscribe(const char* topic, uint8_t qos) {
   log_i("SUBSCRIBE");
 
   AsyncMqttClientInternals::OutPacket* msg = new AsyncMqttClientInternals::SubscribeOutPacket(topic, qos);
+  const uint16_t packetId = msg->packetId();
   _addBack(msg);
-  return msg->packetId();
+  return packetId;
 }
 
 uint16_t AsyncMqttClient::unsubscribe(const char* topic) {
@@ -747,8 +749,9 @@ uint16_t AsyncMqttClient::unsubscribe(const char* topic) {
   log_i("UNSUBSCRIBE");
 
   AsyncMqttClientInternals::OutPacket* msg = new AsyncMqttClientInternals::UnsubscribeOutPacket(topic);
+  const uint16_t packetId = msg->packetId();
   _addBack(msg);
-  return msg->packetId();
+  return packetId;
 }
 
 uint16_t AsyncMqttClient::publish(const char* topic, uint8_t qos, bool retain, const char* payload, size_t length, bool dup, uint16_t message_id) {
@@ -756,8 +759,9 @@ uint16_t AsyncMqttClient::publish(const char* topic, uint8_t qos, bool retain, c
   log_i("PUBLISH");
 
   AsyncMqttClientInternals::OutPacket* msg = new AsyncMqttClientInternals::PublishOutPacket(topic, qos, retain, payload, length);
+  const uint16_t packetId = msg->packetId();
   _addBack(msg);
-  return msg->packetId();
+  return packetId;
 }
 
 bool AsyncMqttClient::clearQueue() {
