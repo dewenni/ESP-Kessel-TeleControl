@@ -23,6 +23,15 @@ static char scanSsid[sizeof(config.wifi.ssid)] = {};
 static constexpr unsigned long SCAN_TIMEOUT_MS = 20000;
 static constexpr int MAX_SCAN_RESULTS = 32;
 
+// Apply the board-specific limit once the AP or station has started.
+static void applyTxPowerLimit() {
+#ifdef KESSEL_WIFI_TX_POWER
+  if (!WiFi.setTxPower(KESSEL_WIFI_TX_POWER)) {
+    ESP_LOGW(TAG, "Failed to limit WiFi TX power");
+  }
+#endif
+}
+
 /**
  * *******************************************************************
  * @brief   callback function if WiFi is connected to configured AP
@@ -123,6 +132,7 @@ static void beginWiFiConnection() {
     WiFi.begin(config.wifi.ssid, config.wifi.password);
     ESP_LOGD(TAG, "WiFi Mode STA - Trying connect to: %s", config.wifi.ssid);
   }
+  applyTxPowerLimit();
   WiFi.hostname(config.wifi.hostname);
   MDNS.begin(config.wifi.hostname);
 }
@@ -182,13 +192,23 @@ static void checkWiFi() {
 void setupWiFi() {
 
   if (setupMode) {
-    // start Accesspoint for initial setup
-    IPAddress ip(192, 168, 4, 1);
-    IPAddress gateway(192, 168, 4, 1);
-    IPAddress subnet(255, 255, 255, 0);
-    WiFi.softAPConfig(ip, gateway, subnet);
-    WiFi.softAP(KESSEL_HOSTNAME);
-    ESP_LOGI(TAG, "WiFi Mode: AccessPoint SSID: %s / IP: http://192.168.4.1", KESSEL_HOSTNAME);
+    const IPAddress ip(192, 168, 4, 1);
+    const IPAddress subnet(255, 255, 255, 0);
+    if (!WiFi.softAP(KESSEL_HOSTNAME)) {
+      ESP_LOGE(TAG, "Failed to start setup AP %s", KESSEL_HOSTNAME);
+      return;
+    }
+    applyTxPowerLimit();
+    if (!WiFi.softAPConfig(ip, ip, subnet) || WiFi.softAPIP() != ip) {
+      ESP_LOGE(TAG, "Setup AP IP configuration failed, current IP: %s", WiFi.softAPIP().toString().c_str());
+      return;
+    }
+    if (WiFi.softAPSSID() != KESSEL_HOSTNAME) {
+      ESP_LOGE(TAG, "Setup AP SSID mismatch");
+      return;
+    }
+    ESP_LOGI(TAG, "WiFi Mode: AccessPoint SSID: %s / IP: http://192.168.4.1 / channel: %d / TX limit: %.1f dBm",
+             KESSEL_HOSTNAME, (int)WiFi.channel(), static_cast<int>(WiFi.getTxPower()) / 4.0);
 
   } else if (config.wifi.ssid[0]) {
     // setup callback function
