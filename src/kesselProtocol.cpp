@@ -451,18 +451,19 @@ bool kesselKnownCode(const char *id) {
          (code >= 301 && code <= 322) || code == 351;
 }
 
-std::string KesselSms::summary(bool german, bool includeStation) const {
+std::string KesselSms::summary(bool german, Format format) const {
+  const bool notification = format == Format::Notification;
   std::string result;
-  if (includeStation && !station.empty()) result = kesselUtf8(station) + "\n";
   if (statistics()) {
     static constexpr const char *labels[][5] = {
       {"Mains", "Power outage", "Backwater", "Backwater events", "Flap cycles"},
       {"Netz", "Netzausfall", "Rückstau", "Rückstauereignisse", "Klappenzyklen"}
     };
     for (size_t i = 0; i < 5; ++i) {
-      if (i) result += " · ";
-      result += labels[german][i];
-      result += ' ';
+      if (i) result += notification ? "\n" : " · ";
+      if (notification && i == 0) result += german ? "Netzbetrieb" : "Mains operation";
+      else result += labels[german][i];
+      result += notification ? ": " : " ";
       for (char c : counters[i]) result += german && c == '.' ? ',' : c;
       if (i < 3) result += " h";
     }
@@ -471,6 +472,7 @@ std::string KesselSms::summary(bool german, bool includeStation) const {
   if (!count) return kesselUtf8(trim(raw));
   for (const auto &event : *this) {
     if (event.index) result += '\n';
+    if (notification) result += "E:";
     result += event.id;
     result += "  ";
     result += kesselUtf8(event.value());

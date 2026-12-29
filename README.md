@@ -253,7 +253,19 @@ The ESP announces the device on connection and when it receives `online` on `<di
 
 ## Pushover
 
-Enter your [app token and user key](https://pushover.net/api) under **Settings → Integrations → Pushover**. Choose **Alarms** for faults and warnings or **Alarms + Info** for every SMS, including unknown codes. Each selected SMS produces one notification with a separate line for each distinct event. HTTPS delivery requires the ESP32 clock to be set correctly.
+Enter your [app token and user key](https://pushover.net/api) under **Settings → Integrations → Pushover**. Choose **Alarms** for faults and warnings or **Alarms + Info** for every SMS, including unknown codes. HTTPS delivery requires the ESP32 clock to be set correctly.
+
+Each selected SMS produces one notification. The title shows the station name and the category **🔴 Alarm**, **ℹ️ Info** or **ℹ️ Operating statistics**. If any event is an alarm, the title says “Alarm” and the message still includes the other events from that SMS.
+
+```text
+🔴 KESSEL · RUECKSTAU · Alarm
+E:072  Motorfehler
+E:074  Rückstau erkannt
+
+2026-12-29 18:16:06 · SMS #0015
+```
+
+Each distinct event or operating counter gets its own line. The footer shows the ESP32’s local reception time and the same SMS ID as the WebUI. If the clock was unset at reception, only the SMS ID appears. Manual tests from the WebUI still use the hostname and your test text.
 
 ### During a network outage
 

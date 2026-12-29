@@ -7,14 +7,17 @@
 #include <kessel.h>
 #include <pushover.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cstdio>
+#include <ctime>
 
 namespace {
 constexpr char tag[] = "PUSHOVER";
 struct PushMessage {
   char token[sizeof(config.pushover.token)];
   char user[sizeof(config.pushover.user_key)];
-  char title[sizeof(config.wifi.hostname)];
+  std::string title;
   std::string text;
   uint32_t sequence;
 };
@@ -27,6 +30,37 @@ int lastResult = 0;
 uint32_t lastRequest = 0;
 uint32_t retryDelay = 0;
 uint32_t delivered = 0;
+
+void formatNotification(const KesselRecord &record, bool german) {
+  const KesselSms sms(record.text);
+  const bool alarm = std::any_of(sms.begin(), sms.end(), [](const KesselEvent &event) {
+    return kesselIsAlarm(event.id);
+  });
+  job.title = alarm ? "🔴 KESSEL" : "ℹ️ KESSEL";
+  // Leave room for the category in Pushover's 250-character title even for malformed input.
+  if (!sms.station.empty() && sms.station.size() <= 200) {
+    job.title += " · ";
+    job.title += kesselUtf8(sms.station);
+  }
+  job.title += " · ";
+  if (sms.statistics()) job.title += german ? "Betriebsstatistik" : "Operating statistics";
+  else job.title += alarm ? "Alarm" : "Info";
+
+  job.text = sms.summary(german, KesselSms::Format::Notification);
+  if (!job.text.empty()) job.text += "\n\n";
+  // Queued deliveries keep the reception time. An unset clock leaves just the SMS ID.
+  const time_t received = record.receivedAt;
+  tm local{};
+  char stamp[24];
+  if (received && localtime_r(&received, &local) &&
+      strftime(stamp, sizeof(stamp), german ? "%d.%m.%Y %H:%M:%S" : "%Y-%m-%d %H:%M:%S", &local)) {
+    job.text += stamp;
+    job.text += " · ";
+  }
+  char id[16];
+  snprintf(id, sizeof(id), "SMS #%04lu", static_cast<unsigned long>(record.sequence));
+  job.text += id;
+}
 
 struct PushResponse {
   char data[256] = {};
@@ -130,8 +164,12 @@ void pushoverCyclic() {
   const auto *record = test ? nullptr : kesselNextPending(KESSEL_PUSHOVER);
   if (!test && !record) return;
   job.sequence = test ? 0 : record->sequence;
-  job.text = test ? std::string(testText) : KesselSms(record->text).summary(config.lang == 0, true);
-  snprintf(job.title, sizeof(job.title), "%s", config.wifi.hostname);
+  if (test) {
+    job.title = config.wifi.hostname;
+    job.text = testText;
+  } else {
+    formatNotification(*record, config.lang == 0);
+  }
   snprintf(job.token, sizeof(job.token), "%s", config.pushover.token);
   snprintf(job.user, sizeof(job.user), "%s", config.pushover.user_key);
   if (xTaskCreate(pushTask, "pushover", 8192, nullptr, 1, nullptr) == pdPASS) {

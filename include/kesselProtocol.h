@@ -86,7 +86,8 @@ struct KesselSms {
   explicit KesselSms(const char *raw, uint64_t acknowledged = 0);
   const KesselEvent *begin() const { return events; }
   const KesselEvent *end() const { return events + count; }
-  std::string summary(bool german, bool includeStation = false) const;
+  enum class Format { Compact, Notification };
+  std::string summary(bool german, Format format = Format::Compact) const;
 
   const char *raw;
   std::string_view station;

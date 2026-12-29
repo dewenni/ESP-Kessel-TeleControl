@@ -254,7 +254,19 @@ Der ESP sendet die Gerätebeschreibung beim Verbinden und bei `online` auf `<Dis
 
 ## Pushover
 
-Hinterlege unter **Einstellungen → Integrationen → Pushover** den [App-Token und User Key](https://pushover.net/api). Wähle **Alarme** für Störungen und Warnungen oder **Alarme + Info** für alle SMS, einschließlich unbekannter Codes. Pro ausgewählter SMS erhältst du eine Benachrichtigung mit einer Zeile je unterschiedlicher Meldung. Für den HTTPS-Versand muss die Uhrzeit des ESP32 stimmen.
+Hinterlege unter **Einstellungen → Integrationen → Pushover** den [App-Token und User Key](https://pushover.net/api). Wähle **Alarme** für Störungen und Warnungen oder **Alarme + Info** für alle SMS, einschließlich unbekannter Codes. Für den HTTPS-Versand muss die Uhrzeit des ESP32 stimmen.
+
+Jede ausgewählte SMS erzeugt eine Benachrichtigung. Im Titel stehen der Stationsname und die Kategorie **🔴 Alarm**, **ℹ️ Info** oder **ℹ️ Betriebsstatistik**. Sobald eine SMS einen Alarm enthält, trägt sie den Titel „Alarm“. Die übrigen Ereignisse derselben SMS bleiben sichtbar.
+
+```text
+🔴 KESSEL · RUECKSTAU · Alarm
+E:072  Motorfehler
+E:074  Rückstau erkannt
+
+29.12.2026 18:16:06 · SMS #0015
+```
+
+Jede unterschiedliche Meldung und jeder Zähler der Betriebsstatistik erhält eine eigene Zeile. Die Fußzeile zeigt die lokale Empfangszeit des ESP32 und dieselbe SMS-ID wie die WebUI. War die Uhr beim Empfang noch nicht gestellt, erscheint nur die SMS-ID. Die manuelle Testnachricht aus der WebUI verwendet weiterhin den Hostnamen und deinen Testtext.
 
 ### Bei einem Netzwerkausfall
 
