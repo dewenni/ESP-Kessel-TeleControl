@@ -115,7 +115,7 @@ function renderComfortAck({comfortAck, comfortStation, canRequestAck, last, unac
   const note = document.getElementById("p01_comfort_detail");
   document.getElementById("p01_comfort_station").textContent = comfortStation || last?.station || "";
   button.hidden = !available || !canRequestAck || !last?.sequence;
-  button.disabled = false;
+  button.disabled = isGitHubPages();
   button.dataset.sequence = last?.sequence || "";
   status.className = comfortAck === "confirmed" ? "is-connected" :
     ["queued", "sent", "tone", "toneOnly"].includes(comfortAck) ? "is-active" :
@@ -214,6 +214,7 @@ function alarmRow(alarm) {
     local.replaceWith(done);
   } else {
     setAlarmLabel(local, "kessel_ack");
+    if (isGitHubPages()) local.disabled = true;
     local.addEventListener("click", () => {
       if (typeof ws === "undefined" || ws?.readyState !== WebSocket.OPEN) return;
       document.getElementById("p01_ack_failed").hidden = true;

@@ -103,15 +103,16 @@ Nur die abgebildete Kondensatorseite verwenden. Das linke Plus-Pad (**NC**) und 
 
 ### Firmware mit PlatformIO installieren
 
-Öffne den Projektordner in VS Code mit PlatformIO. Wähle die zu deinem Board passende Umgebung aus der [platformio.ini](platformio.ini) und führe **einen** der beiden Befehle im Projektordner aus.
+Öffne den Projektordner in VS Code mit PlatformIO. Wähle die zu deinem Board passende Umgebung aus der [platformio.ini](platformio.ini) und führe **einen** der Befehle im Projektordner aus.
 
 | Boardprofil | Befehl für den Upload über USB |
 | --- | --- |
 | ESP32 · `upesy_wroom` | `pio run -e esp32 -t upload` |
 | ESP32-S3 · `esp32-s3-devkitc-1` | `pio run -e esp32s3 -t upload` |
 | ESP32-C3 · `esp32-c3-devkitm-1` | `pio run -e esp32c3 -t upload` |
+| ESP32-C3 SuperMini · `nologo_esp32c3_super_mini` | `pio run -e esp32c3-supermini -t upload` |
 
-Die WebUI ist in der Firmware enthalten. Du brauchst dafür keinen separaten Dateisystem-Upload. Zum reinen Bauen aller drei Varianten genügt `pio run -e esp32 -e esp32s3 -e esp32c3`.
+Die WebUI ist in der Firmware enthalten. Du brauchst dafür keinen separaten Dateisystem-Upload. Mit `pio run -e esp32 -e esp32s3 -e esp32c3 -e esp32c3-supermini` baust du alle vier Profile ohne Upload. Die [Build-Dokumentation](.github/BUILDING.md) beschreibt die erzeugten Dateien und die Prüfungen auf GitHub.
 
 ### Erster Start
 
@@ -129,6 +130,8 @@ Die WebUI ist in der Firmware enthalten. Du brauchst dafür keinen separaten Dat
 Die Nummern gehören zum [Modemdialog der Comfort](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=2). Der ESP32 versendet keine Mobilfunk-SMS. Sobald die Comfort AT-Befehle sendet, zeigt das Dashboard **Modem aktiv**. Die Verbindung startet mit 9600 Baud und wechselt automatisch auf 115200 Baud.
 
 ## WebUI
+
+[WebUI-Demo öffnen](https://dewenni.github.io/ESP-Kessel-TeleControl/). Mit den Beispieldaten kannst du Betriebswerte ansehen, Alarme filtern und Meldungen durchsuchen. Die Demo hat keine Verbindung zu einer Steuerung. Beim Neuladen werden deine Änderungen zurückgesetzt.
 
 Die WebUI ist auf Deutsch und Englisch verfügbar. Die Sprache wählst du unter **Einstellungen → Allgemein**.
 
@@ -282,7 +285,7 @@ Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der 
 
 Unter **Tools** kannst du `config.json` exportieren und importieren oder eine Sicherung direkt auf dem Gerät anlegen und wiederherstellen. Bewahre die Datei vertraulich auf. Die gespeicherten KESSEL-Meldungen liegen getrennt von der Konfiguration.
 
-Für ein lokales Firmware-Update baust du die passende Boardvariante und wählst unter **Tools** die zugehörige Datei `.pio/build/esp32/firmware.bin`, `.pio/build/esp32s3/firmware.bin` oder `.pio/build/esp32c3/firmware.bin` aus.
+Wähle unter **Tools** die zu deinem Boardprofil passende Datei `*_ota_*.bin` aus den [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) oder dem lokalen Ordner `release/`. Alternativ kannst du `.pio/build/<Profil>/firmware.bin` verwenden. Die Datei `*_flash_*.bin` ist für die Erstinstallation per USB vorgesehen.
 
 Bei älteren Konfigurationen ohne `kessel.name` übernimmt die Firmware die neuen Standardwerte für Hostname und MQTT-Basistopic, wenn noch die Vorgaben von ESP-Kessel-FKA eingetragen sind. Eigene Namen, individuelle Topics und lokale Quittierungen bleiben erhalten.
 

@@ -330,6 +330,7 @@ const user_translations = {
   info_no_file: { de: "Keine Datei ausgewählt", en: "No file selected" },
   info_log_level: { de: "Level", en: "Level" },
   info_log_order: { de: "Reihenfolge", en: "Order" },
+  ui_demo: { de: "Demo · Beispieldaten", en: "Demo · Sample data" },
   ui_connected: { de: "Verbunden", en: "Connected" },
   ui_disconnected: { de: "Verbindung unterbrochen – verbinde erneut …", en: "Disconnected – reconnecting …" },
   system_subtitle: { de: "Verbindungen und Gerät", en: "Connections and device" },

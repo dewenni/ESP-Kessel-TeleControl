@@ -89,7 +89,16 @@ document.addEventListener("DOMContentLoaded", () => {
       if (visible() && !pending && observedRevision !== revision) reload();
       return;
     }
-    if (detail.type !== "kesselHistory" || !visible() || detail.request !== pending?.request) return;
+    if (detail.type !== "kesselHistory") return;
+    if (isGitHubPages()) {
+      // The demo supplies the full history in one snapshot, even before the tab opens.
+      entries = detail.entries;
+      revision = detail.latest;
+      available = detail.available;
+      render();
+      return;
+    }
+    if (!visible() || !pending || detail.request !== pending.request) return;
 
     const first = pending.before === 0;
     cancel();

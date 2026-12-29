@@ -160,5 +160,5 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && latest && Date.now() - latest.time >= ttl) check();
   });
-  check();
+  if (!isGitHubPages()) check();
 });

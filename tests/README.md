@@ -1,6 +1,6 @@
 # Host tests
 
-From the repository root, use a C++17 compiler. The MQTT test uses the ArduinoJson headers installed by the PlatformIO `esp32` build.
+The release and Pages workflows run both C++17 tests with `python3 -B tests/run_tests.py` after `pio run -e esp32` has installed the ArduinoJson headers. To run them individually from the repository root, use the commands below.
 
 ```sh
 c++ -std=c++17 -Iinclude tests/kessel_protocol.cpp src/kesselProtocol.cpp -o /tmp/kessel-protocol && /tmp/kessel-protocol

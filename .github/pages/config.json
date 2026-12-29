@@ -1,0 +1,60 @@
+{
+  "lang": 0,
+  "kessel": {
+    "name": "Staufix FKA",
+    "rx": 16,
+    "tx": 17
+  },
+  "gpio": {
+    "led_wifi": 2,
+    "led_heartbeat": -1
+  },
+  "wifi": {
+    "ssid": "Demo-WLAN",
+    "password": "",
+    "hostname": "ESP-Kessel-TeleControl",
+    "static_ip": false,
+    "power_save": false
+  },
+  "eth": {
+    "enable": false,
+    "hostname": "ESP-Kessel-TeleControl",
+    "static_ip": false,
+    "gpio_sck": -1,
+    "gpio_mosi": -1,
+    "gpio_miso": -1,
+    "gpio_cs": -1,
+    "gpio_irq": -1,
+    "gpio_rst": -1,
+    "gpio_lvl_shift": -1,
+    "lvl_shift_en": false
+  },
+  "mqtt": {
+    "enable": true,
+    "server": "mqtt.example.org",
+    "port": 1883,
+    "user": "demo",
+    "password": "",
+    "topic": "esp-kessel-telecontrol",
+    "ha_enable": true,
+    "ha_topic": "homeassistant",
+    "ha_device": "ESP-Kessel-TeleControl"
+  },
+  "ntp": {
+    "enable": true,
+    "server": "pool.ntp.org",
+    "tz": "CET-1CEST,M3.5.0,M10.5.0/3"
+  },
+  "pushover": {
+    "enable": false,
+    "filter": 0
+  },
+  "auth": {
+    "enable": false
+  },
+  "logger": {
+    "enable": true,
+    "level": 3,
+    "order": 0
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "station": "RUECKSTAU",
+  "status": {
+    "p01_rs232_age": "14 s",
+    "p12_ntp_date": "2026-12-29",
+    "p12_ntp_time": "18:32:20",
+    "p09_sw_date": "29.12.2026 10:11:12",
+    "p09_restart_reason": "Power on",
+    "p09_wifi_ip": "192.0.2.21",
+    "p09_wifi_signal": "84 %",
+    "p09_wifi_rssi": "-58 dBm",
+    "p00_wifi_icon": "i_wifi_4",
+    "p09_eth_ip": "—",
+    "p09_eth_link_speed": "—",
+    "p09_eth_full_duplex": "—",
+    "p00_eth_icon": "",
+    "p09_mqtt_last_err": "—",
+    "p12_mqtt_connection_state": "connected",
+    "p09_esp_flash_usage": 87,
+    "p09_firmware_size": 1710,
+    "p09_firmware_capacity": 1966,
+    "p09_heap_free": 133,
+    "p09_esp_heap_usage": 48,
+    "p09_esp_maxallocheap": 106,
+    "p09_esp_minfreeheap": 110,
+    "p09_uptime": "3d 10h 24m",
+    "p09_rs232_baud": 115200,
+    "p09_rs232_rx": 18642,
+    "p09_rs232_tx": 22384,
+    "p09_rs232_errors": 0,
+    "p09_lost_deliveries": 0,
+    "p09_kessel_storage": "OK"
+  },
+  "statistics": {
+    "sequence": 42,
+    "time": "2026-12-29 18:02:06",
+    "mains_hours": 1284.4,
+    "outage_hours": 3.2,
+    "backwater_hours": 0.6,
+    "backwater_count": 4,
+    "flap_count": 28
+  },
+  "mainsEstimate": 1284.9,
+  "messages": [
+    {
+      "sequence": 43,
+      "time": "2026-12-29 18:31:06",
+      "events": [
+        {
+          "id": "074",
+          "text": "Rückstau erkannt",
+          "alarm": true,
+          "acknowledged": false,
+          "state": "pending"
+        },
+        {
+          "id": "073",
+          "text": "Klappe geschlossen"
+        }
+      ]
+    },
+    {
+      "sequence": 42,
+      "time": "2026-12-29 18:02:06",
+      "statistics": true,
+      "text": "Netz 01284.4h Netzausf. 00003.2h R.stau 0000.6h R.Stau 0004x Klappe 0028x"
+    },
+    {
+      "sequence": 41,
+      "time": "2026-12-29 15:11:06",
+      "events": [
+        {
+          "id": "010",
+          "text": "Logbuch gelesen"
+        }
+      ]
+    },
+    {
+      "sequence": 40,
+      "time": "2026-12-28 17:20:06",
+      "events": [
+        {
+          "id": "042",
+          "text": "Netzspannung wieder vorhanden"
+        }
+      ]
+    },
+    {
+      "sequence": 39,
+      "time": "2026-12-28 17:14:06",
+      "events": [
+        {
+          "id": "019",
+          "text": "Netzausfall",
+          "alarm": true,
+          "acknowledged": true,
+          "state": "cleared",
+          "clearedAt": "2026-12-28 17:20:06"
+        }
+      ]
+    },
+    {
+      "sequence": 38,
+      "time": "2026-12-26 13:06:06",
+      "events": [
+        {
+          "id": "083",
+          "text": "Rückstau beendet"
+        },
+        {
+          "id": "080",
+          "text": "Klappe geöffnet"
+        }
+      ]
+    },
+    {
+      "sequence": 37,
+      "time": "2026-12-26 12:48:06",
+      "events": [
+        {
+          "id": "074",
+          "text": "Rückstau erkannt",
+          "alarm": true,
+          "acknowledged": true,
+          "state": "cleared",
+          "clearedAt": "2026-12-26 13:06:06"
+        }
+      ]
+    }
+  ],
+  "log": [
+    "[29.12.2026 - 18:31:06]  I  KESSEL: SMS #0043 received",
+    "[29.12.2026 - 18:02:06]  I  KESSEL: SMS #0042 received",
+    "[29.12.2026 - 15:11:06]  I  KESSEL: SMS #0041 received",
+    "[29.12.2026 - 14:09:26]  I  MQTT: Connected",
+    "[29.12.2026 - 14:09:24]  I  WIFI: WiFi connected, IP: 192.0.2.21"
+  ]
+}

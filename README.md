@@ -109,8 +109,9 @@ Open the project folder in VS Code with PlatformIO. Pick the environment for you
 | ESP32 · `upesy_wroom` | `pio run -e esp32 -t upload` |
 | ESP32-S3 · `esp32-s3-devkitc-1` | `pio run -e esp32s3 -t upload` |
 | ESP32-C3 · `esp32-c3-devkitm-1` | `pio run -e esp32c3 -t upload` |
+| ESP32-C3 SuperMini · `nologo_esp32c3_super_mini` | `pio run -e esp32c3-supermini -t upload` |
 
-The firmware includes the WebUI. No separate filesystem upload is required. To build all three variants without uploading, run `pio run -e esp32 -e esp32s3 -e esp32c3`.
+The firmware includes the WebUI. No separate filesystem upload is required. To build all four profiles without uploading, run `pio run -e esp32 -e esp32s3 -e esp32c3 -e esp32c3-supermini`. See [Builds and publishing](.github/BUILDING.md) for the output files and workflow checks.
 
 ### First boot
 
@@ -128,6 +129,8 @@ On the controller, open **Settings → Communication** and enter access code `10
 The numbers are part of the [Comfort modem configuration](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=6). The ESP32 does not send SMS messages over a cellular network. When the Comfort unit sends AT commands, the dashboard shows **Modem active**. The connection starts at 9600 baud and switches to 115200 baud automatically.
 
 ## WebUI
+
+[Open the WebUI demo](https://dewenni.github.io/ESP-Kessel-TeleControl/). Explore operating data, filter alarms and browse messages using sample data. The demo has no connection to a controller. Reload the page to reset your changes.
 
 The WebUI is available in English and German. To change the language on first boot, open **Einstellungen → Allgemein → Sprache** and select **Englisch**.
 
@@ -281,7 +284,7 @@ Select the version number to read the release notes. When you open the WebUI, yo
 
 Use **Tools** to export or import `config.json`, or create and restore a backup on the device. Keep the file private. The ESP32 stores KESSEL messages separately from the configuration.
 
-For a local firmware update, build the matching board variant and select its `.pio/build/esp32/firmware.bin`, `.pio/build/esp32s3/firmware.bin` or `.pio/build/esp32c3/firmware.bin` file under **Tools**.
+Under **Tools**, select the `*_ota_*.bin` file for your exact board profile from [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) or the local `release/` folder. You can also use `.pio/build/<profile>/firmware.bin`. Reserve `*_flash_*.bin` for initial installation over USB.
 
 When an older configuration lacks `kessel.name`, the firmware updates the original ESP-Kessel-FKA default hostname and MQTT base topic. Custom values and local acknowledgements are preserved.
 
