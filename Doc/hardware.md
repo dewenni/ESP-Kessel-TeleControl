@@ -15,10 +15,10 @@ These are **example** UART assignments. RX and TX both default to `-1`. Enter th
 | --- | --- | --- | --- | --- |
 | [ESP32-WROOM](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html) | 4 MB | `esp32` | GPIO16 | GPIO17 |
 | [ESP32-S3-DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html) | 8 MB | `esp32s3` | GPIO18 | GPIO17 |
-| [ESP32-C3-DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html) | 4 MB | `esp32c3` | GPIO3 | GPIO10 |
+| ESP32-C3 SuperMini | 4 MB | `esp32c3` | GPIO3 | GPIO10 |
 
 - The firmware uses UART1 for the modem. Avoid pins used by the console, USB, flash, PSRAM or other peripherals. ESP32-WROVER modules use GPIO16 and GPIO17 internally.
-- The C3 firmware allows GPIO0, 1, 3, 4, 5, 6, 7 and 10. This leaves [strapping pins, flash, USB](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html), the RGB LED and UART0 free.
+- The C3 firmware allows GPIO0, 1, 3, 4, 5, 6, 7 and 10. This leaves [strapping pins, flash, USB](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html), the blue LED on GPIO8 and UART0 free. The `esp32c3` profile uses native USB and limits Wi-Fi transmit power to 8.5 dBm.
 - You can power the development board via USB. Choose a **MAX3232** module rated for 3.3 V and at least 115200 baud. A 5 V MAX232 or a USB-to-UART adapter alone is unsuitable.
 
 ## 2. Orient the HW-027

@@ -108,10 +108,9 @@ Open the project folder in VS Code with PlatformIO. Pick the environment for you
 | --- | --- |
 | ESP32 · `upesy_wroom` | `pio run -e esp32 -t upload` |
 | ESP32-S3 · `esp32-s3-devkitc-1` | `pio run -e esp32s3 -t upload` |
-| ESP32-C3 · `esp32-c3-devkitm-1` | `pio run -e esp32c3 -t upload` |
-| ESP32-C3 SuperMini · `nologo_esp32c3_super_mini` | `pio run -e esp32c3-supermini -t upload` |
+| ESP32-C3 SuperMini · `nologo_esp32c3_super_mini` | `pio run -e esp32c3 -t upload` |
 
-The firmware includes the WebUI. No separate filesystem upload is required. To build all four profiles without uploading, run `pio run -e esp32 -e esp32s3 -e esp32c3 -e esp32c3-supermini`. See [Builds and publishing](.github/BUILDING.md) for the output files and workflow checks.
+The firmware includes the WebUI. No separate filesystem upload is required. To build all three profiles without uploading, run `pio run -e esp32 -e esp32s3 -e esp32c3`. See [Builds and publishing](.github/BUILDING.md) for the output files and workflow checks.
 
 ### First boot
 

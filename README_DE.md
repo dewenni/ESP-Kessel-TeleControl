@@ -109,10 +109,9 @@ Nur die abgebildete Kondensatorseite verwenden. Das linke Plus-Pad (**NC**) und 
 | --- | --- |
 | ESP32 · `upesy_wroom` | `pio run -e esp32 -t upload` |
 | ESP32-S3 · `esp32-s3-devkitc-1` | `pio run -e esp32s3 -t upload` |
-| ESP32-C3 · `esp32-c3-devkitm-1` | `pio run -e esp32c3 -t upload` |
-| ESP32-C3 SuperMini · `nologo_esp32c3_super_mini` | `pio run -e esp32c3-supermini -t upload` |
+| ESP32-C3 SuperMini · `nologo_esp32c3_super_mini` | `pio run -e esp32c3 -t upload` |
 
-Die WebUI ist in der Firmware enthalten. Du brauchst dafür keinen separaten Dateisystem-Upload. Mit `pio run -e esp32 -e esp32s3 -e esp32c3 -e esp32c3-supermini` baust du alle vier Profile ohne Upload. Die [Build-Dokumentation](.github/BUILDING.md) beschreibt die erzeugten Dateien und die Prüfungen auf GitHub.
+Die WebUI ist in der Firmware enthalten. Du brauchst dafür keinen separaten Dateisystem-Upload. Mit `pio run -e esp32 -e esp32s3 -e esp32c3` baust du alle drei Profile ohne Upload. Die [Build-Dokumentation](.github/BUILDING.md) beschreibt die erzeugten Dateien und die Prüfungen auf GitHub.
 
 ### Erster Start
 

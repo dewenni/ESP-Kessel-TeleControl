@@ -106,7 +106,7 @@ void checkGPIO() {
   auto claim = [&](int pin, bool output) {
     if (output ? !GPIO_IS_VALID_OUTPUT_GPIO(pin) : !GPIO_IS_VALID_GPIO(pin)) return false;
 #if CONFIG_IDF_TARGET_ESP32C3
-    // DevKitM-1: reserve strapping pins (including the RGB LED), flash, USB and UART0.
+    // Keep strapping pins (including the SuperMini LED on GPIO8), flash, USB and UART0 free.
     if (pin == 2 || pin == 8 || pin == 9 || pin > 10) return false;
 #elif CONFIG_IDF_TARGET_ESP32S3
     if (pin == 0 || pin == LED_BUILTIN || pin == 19 || pin == 20 || pin == 43 || pin == 44) return false;

@@ -11,7 +11,7 @@ From the repository root, with a C++17 compiler and Python available, run
 
 ```sh
 python3 -m pip install -r .github/requirements-build.txt
-pio run -e esp32 -e esp32s3 -e esp32c3 -e esp32c3-supermini
+pio run -e esp32 -e esp32s3 -e esp32c3
 python3 -B tests/run_tests.py
 python3 -B scripts/prepare_pages.py
 python3 -m http.server 8000 --bind 127.0.0.1 --directory web/output/pages
@@ -19,7 +19,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web/output/pages
 
 Open [the local demo](http://127.0.0.1:8000/). The [host checks](../tests/README.md)
 use the ArduinoJson headers from the esp32 build. A plain `pio run` builds
-the three default profiles. Select `esp32c3-supermini` explicitly for the SuperMini.
+all three profiles. The `esp32c3` build targets the ESP32-C3 SuperMini.
 The [Wokwi environments](../simulation/README.md) have separate outputs.
 
 ## Demo WebUI
@@ -53,7 +53,7 @@ complete the German and English sections of `changeNew.md` and update the
 release history. The tag must match the first heading of `changeNew.md` and
 `VERSION` in `include/config.h`. Local builds warn on a mismatch.
 
-The job checks all twelve files, the host tests and the OTA slot sizes before
+The job checks all nine files, the host tests and the OTA slot sizes before
 creating the release. It warns below 128 KiB free per slot. The notes include
 the sponsorship section automatically. The job leaves existing releases
 untouched and removes local build output on the runner after upload.

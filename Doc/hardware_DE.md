@@ -15,10 +15,10 @@ Die Tabelle zeigt **Beispiele** für freie UART-Pins. Die Firmware startet mit R
 | --- | --- | --- | --- | --- |
 | [ESP32-WROOM](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html) | 4 MB | `esp32` | GPIO16 | GPIO17 |
 | [ESP32-S3-DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html) | 8 MB | `esp32s3` | GPIO18 | GPIO17 |
-| [ESP32-C3-DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html) | 4 MB | `esp32c3` | GPIO3 | GPIO10 |
+| ESP32-C3 SuperMini | 4 MB | `esp32c3` | GPIO3 | GPIO10 |
 
 - Die Firmware nutzt UART1 für das Modem. Halte die Konsole, USB, Flash, PSRAM und bereits belegte GPIOs frei. Beim ESP32-WROVER sind GPIO16 und GPIO17 intern belegt.
-- Auf dem C3 lässt die Firmware GPIO0, 1, 3, 4, 5, 6, 7 und 10 zu. Damit bleiben [Boot-Pins, Flash, USB](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html), die RGB-LED und UART0 frei.
+- Auf dem C3 lässt die Firmware GPIO0, 1, 3, 4, 5, 6, 7 und 10 zu. Damit bleiben [Boot-Pins, Flash, USB](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/gpio.html), die blaue LED an GPIO8 und UART0 frei. Das Profil `esp32c3` nutzt natives USB und begrenzt die WLAN-Sendeleistung auf 8,5 dBm.
 - Versorge das Entwicklungsboard beispielsweise über USB. Wähle einen **MAX3232** für 3,3 V und mindestens 115200 Baud. Ein 5-V-MAX232 oder ein reiner USB-UART-Adapter ist dafür ungeeignet.
 
 ## 2. HW-027 ausrichten
