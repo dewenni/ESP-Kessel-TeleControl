@@ -134,7 +134,7 @@ Die WebUI ist auf Deutsch und Englisch verfügbar. Die Sprache wählst du unter 
 
 ### Dashboard
 
-Der **Alarmverlauf** öffnet sich mit dem Filter **Unquittiert**. Über **Quittiert** und **Alle** kannst du die Ansicht wechseln. Ein Klick auf eine Meldung klappt die Original-SMS auf.
+Der **Alarmverlauf** öffnet sich mit dem Filter **Unquittiert**. Über **Quittiert** und **Alle** kannst du die Ansicht wechseln.
 
 Die Zähler berücksichtigen alle Alarmereignisse der letzten **24 gespeicherten SMS**. Eine SMS kann mehrere Ereignisse enthalten. Pro Status siehst du die fünf neuesten Alarme, gruppiert nach dem lokalen Datum des ESP32. Sobald du einen Alarm lokal bestätigst, rückt der nächste ältere nach.
 
@@ -144,10 +144,14 @@ Den **Anlagennamen** im Dashboard kannst du unter **Einstellungen → Gerät** �
 
 | Seite | Was du dort findest |
 | --- | --- |
-| **Meldungen** | Die letzten 24 vollständigen SMS bleiben auch nach einem Neustart erhalten. **Nur Alarme** zeigt SMS mit mindestens einer Störung oder Warnung. |
+| **Meldungen** | Eine Zeile pro Ereignis mit Empfangszeit, SMS-ID, Station, Code und Text. **Nur Alarme** blendet einzelne Infomeldungen aus. |
 | **System** | Netzwerkstatus, Baudrate, serielle Fehler, Meldungsspeicher und die Anzahl überschriebener SMS mit ausstehendem Versand seit dem Start. |
 | **Logbuch** | Laufende Systemmeldungen im RAM. Beim Leeren bleiben die gespeicherten KESSEL-SMS erhalten. |
 | **Hilfe** | Anschluss, Einstellungen und durchsuchbare Meldungstabelle. Suche zum Beispiel nach `72`, `072`, `E:072` oder `Motorfehler`. |
+
+Der ESP behält die letzten 24 SMS auch nach einem Neustart. Alle Ereignisse einer SMS tragen dieselbe **SMS-ID** und Empfangszeit. Die Reihenfolge innerhalb der SMS bleibt erhalten. Bei identischem Code und Text erscheint nur der erste Eintrag. So steht `E:010(Logbuch gelesen)` auch bei doppelter Übermittlung innerhalb einer SMS nur einmal in der Liste. Nachrichten mit verschiedenen SMS-IDs bleiben getrennt, selbst wenn ihre Empfangszeit übereinstimmt.
+
+Die Testnachricht erscheint als **Betriebsstatistik** mit Stunden für Netzbetrieb, Netzausfall und Rückstau sowie der Anzahl der Rückstauereignisse und Klappenzyklen. Unbekannte Codes und unvollständige SMS sind gekennzeichnet.
 
 **AT-Diagnose** – Wähle im **Logbuch** die Stufe **Debug** und aktiviere die Aufzeichnung. Zeilen mit `KESSEL` erscheinen auch im seriellen Monitor bei 115200 Baud. `RX` kommt von der Comfort, `TX` ist die Antwort des ESP. Die vorangestellte Baudrate gilt für die Modemschnittstelle. `Idle probe` zeigt die automatische Baudratensuche an. Erst `SMS stored` bestätigt das Speichern einer Meldung. Die AT-Diagnose blendet Rufnummern, PINs und SMS-Inhalte aus. Stelle nach der Prüfung den vorherigen Log-Level wieder ein.
 
@@ -203,12 +207,14 @@ Aktiviere MQTT unter **Einstellungen → Integrationen** und trage Broker, Port 
   "text": "von: Keller E:072(Motorfehler)",
   "station": "Keller",
   "events": [
-    { "event_id": "072", "event_text": "Motorfehler", "alarm": true }
+    { "index": 0, "event_id": "072", "event_text": "Motorfehler", "alarm": true }
   ]
 }
 ```
 
-`sequence` ist die lokale Nummer der SMS. `received_at` enthält Unix-Zeit in Sekunden (UTC) oder `null`, falls die Uhr beim Empfang noch nicht gestellt war. `events` kann mehrere Einträge enthalten. Verarbeite `event_id` als Zeichenkette, damit führende Nullen erhalten bleiben. Der SMS-Text bleibt in der Sprache des Schaltgeräts erhalten.
+`sequence` ist die lokale Nummer der SMS. `received_at` enthält Unix-Zeit in Sekunden (UTC) oder `null`, falls die Uhr beim Empfang noch nicht gestellt war. `text` enthält die unveränderte SMS. `events` enthält jede Kombination aus Code und Text einmal, mit aufgelösten deutschen GSM-Umlauten. `index` zählt die erkannten Ereignisse der Original-SMS ab null. Durch zusammengefasste Wiederholungen können Lücken entstehen. Verarbeite `event_id` als Zeichenkette, damit führende Nullen erhalten bleiben.
+
+Bei unbekannten Codes steht `unknown` am Ereignis, bei unvollständigen Daten `incomplete` an der SMS. Eine vollständige Betriebsstatistik liefert im Objekt `statistics` die Werte `mains_hours`, `outage_hours`, `backwater_hours`, `backwater_count` und `flap_count`.
 
 ## Home Assistant
 
@@ -235,7 +241,7 @@ Aktiviere MQTT unter **Einstellungen → Integrationen** und trage Broker, Port 
 | Rückstau gemeldet, Netzausfall gemeldet | Für die Station der letzten SMS gilt jeweils die jüngste gespeicherte Meldung. `074` und `019` setzen den Zustand, `083` und `042` heben ihn auf. Ohne Stationsnamen oder passenden Eintrag bleibt er unbekannt. |
 | Station, letzte Meldung, Meldungs-ID, Empfangszeit | Bei mehreren Codes zeigt der Sensor den letzten Code mit seinem Text. Ohne gültige Uhrzeit bleibt die Empfangszeit unbekannt. |
 | Quittierungsstatus der Comfort | Status der Antwort-SMS. `201` bestätigt nur den Alarmton. Zum Quittieren die WebUI öffnen. |
-| Neue Meldung | Ein Ereignis pro Code mit Typ `alarm`, `info` oder `clear`. Eine SMS ohne erkannten Code erzeugt ein Info-Ereignis. |
+| Neue Meldung | Ein Ereignis je unterschiedlichem Paar aus Code und Text pro SMS mit Typ `alarm`, `info` oder `clear`. Eine SMS ohne erkannten Code erzeugt ein Info-Ereignis. |
 | Diagnose | Erreichbarkeit des ESP, AT-Dialog, serielle Fehler, verlorene Zustellungen, Firmwareversion, Netzwerk und IP-Adresse. |
 
 **Beispiel für eine Automation**
@@ -248,7 +254,7 @@ Der ESP sendet die Gerätebeschreibung beim Verbinden und bei `online` auf `<Dis
 
 ## Pushover
 
-Hinterlege unter **Einstellungen → Integrationen → Pushover** den [App-Token und User Key](https://pushover.net/api). Wähle **Alarme** für Störungen und Warnungen oder **Alarme + Info** für alle SMS, einschließlich unbekannter Codes. Für den HTTPS-Versand muss die Uhrzeit des ESP32 stimmen.
+Hinterlege unter **Einstellungen → Integrationen → Pushover** den [App-Token und User Key](https://pushover.net/api). Wähle **Alarme** für Störungen und Warnungen oder **Alarme + Info** für alle SMS, einschließlich unbekannter Codes. Pro ausgewählter SMS erhältst du eine Benachrichtigung mit einer Zeile je unterschiedlicher Meldung. Für den HTTPS-Versand muss die Uhrzeit des ESP32 stimmen.
 
 ### Bei einem Netzwerkausfall
 

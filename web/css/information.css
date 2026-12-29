@@ -222,7 +222,7 @@
 .alarm-entry:is(:last-child, :has(+ .alarm-day)) .alarm-point::before { bottom: 50%; }
 .alarm-point::after { content: ""; position: relative; border: 2px solid var(--pico-del-color); width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 5px var(--ui-surface); background: var(--ui-surface); }
 .acknowledged .alarm-point::after { border-color: var(--ui-connected); background: var(--ui-connected); width: 9px; height: 9px; }
-#tab1 .alarm-toggle {
+#tab1 .alarm-description {
   grid-area: 1 / 3;
   min-width: 0;
   min-height: 44px;
@@ -230,32 +230,17 @@
   align-items: center;
   gap: 12px;
   color: var(--ui-text);
-  background: none;
   padding: 7px 0;
-  border: 0;
   font-size: 15px;
-  text-align: left;
-  box-shadow: none;
 }
 .alarm-name, .alarm-clearance { overflow-wrap: anywhere; }
 .alarm-code { color: var(--ui-muted); background: var(--ui-rail); border-radius: 6px; padding: 4px 8px; font: 500 12px ui-monospace, Menlo, monospace; }
-.alarm-toggle:not(:disabled)::after { content: ""; width: 7px; height: 7px; flex: none; margin-bottom: 3px; border: solid var(--ui-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.alarm-toggle[aria-expanded=true]::after { transform: rotate(225deg); margin: 4px 0 0; }
-.alarm-toggle:hover .alarm-name { color: var(--ui-accent); }
 .alarm-clearance { grid-area: 1 / 4; color: var(--ui-muted); font-size: 13px; }
 .alarm-local, .alarm-done { grid-area: 1 / 5; justify-self: end; }
 .alarm-local { min-height: 40px; padding: 8px 13px; white-space: nowrap; border-color: color-mix(in srgb, var(--ui-accent) 48%, var(--ui-border)); }
 .alarm-done { text-align: end; color: var(--ui-connected); font-size: 13px; }
 .alarm-local::before, .alarm-done::before, .alarm-clearance.cleared::before { content: ""; display: inline-block; width: 10px; height: 6px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); margin: 0 9px 3px 1px; }
 .alarm-clearance.cleared::before { color: var(--ui-connected); }
-.alarm-original { grid-column: 3 / -1; margin: 0 0 15px; padding: 12px 15px; border-radius: 8px; background: var(--ui-field); color: var(--ui-muted); font-size: 12px; }
-.alarm-original .kessel-sms { display: block; margin-top: 4px; color: var(--ui-text); font: 12px/1.6 ui-monospace, Menlo, monospace; }
-.alarm-entry:has(.alarm-toggle[aria-expanded=true]) { grid-template-rows: minmax(68px, auto) auto; }
-@container (min-width: 581px) {
-  .alarm-entry:has(.alarm-toggle[aria-expanded=true]) .alarm-point { grid-row: 1 / -1; align-items: start; padding-top: 28px; }
-  .alarm-day + .alarm-entry:has(.alarm-toggle[aria-expanded=true]) .alarm-point::before { top: 34px; }
-  .alarm-entry:has(.alarm-toggle[aria-expanded=true]):is(:last-child, :has(+ .alarm-day)) .alarm-point::before { bottom: calc(100% - 34px); }
-}
 #tab1 .alarm-latest { display: flex; align-items: center; gap: 13px; padding: 17px 22px; margin-top: 18px; font-size: 13px; color: var(--ui-muted); background: transparent; }
 .alarm-latest .kessel-sms { flex: 1; min-width: 0; color: var(--ui-text); font-weight: 500; }
 .alarm-latest time { font-size: 12px; }
@@ -274,10 +259,8 @@
   .alarm-entry time, .alarm-point { grid-row: 1 / 3; }
   .alarm-local, .alarm-done { grid-area: 1 / 4 / 3; }
   .alarm-clearance { grid-area: 2 / 3; margin-bottom: 12px; }
-  .alarm-entry:has(.alarm-clearance[hidden]) .alarm-toggle { grid-row: 1 / 3; }
-  .alarm-entry:has(.alarm-toggle[aria-expanded=true]) { grid-template-rows: auto auto auto; }
-  .alarm-original { grid-area: 3 / 3 / 4 / -1; }
-  #tab1 .alarm-toggle { gap: 8px; }
+  .alarm-entry:has(.alarm-clearance[hidden]) .alarm-description { grid-row: 1 / 3; }
+  #tab1 .alarm-description { gap: 8px; }
 }
 @container (max-width: 710px) {
   .alarm-strip, .alarm-strip:has(#p01_comfort_ack[hidden]) { grid-template-columns: 1fr 1fr; padding: 15px; gap: 14px 10px; }
@@ -301,9 +284,8 @@
   .alarm-point::after { margin-top: 3px; }
   .alarm-day + .alarm-entry .alarm-point::before { top: 8px; }
   .alarm-entry:is(:last-child, :has(+ .alarm-day)) .alarm-point::before { bottom: calc(100% - 8px); }
-  #tab1 .alarm-entry .alarm-toggle, #tab1 .alarm-entry:has(.alarm-clearance[hidden]) .alarm-toggle { grid-area: 2 / 2; font-size: 14px; min-height: 40px; }
+  #tab1 .alarm-entry .alarm-description, #tab1 .alarm-entry:has(.alarm-clearance[hidden]) .alarm-description { grid-area: 2 / 2; font-size: 14px; min-height: 40px; }
   .alarm-clearance { grid-area: 3 / 2; margin: 0; }
-  .alarm-original { grid-area: 4 / 2; margin: 8px 0 0; }
   .alarm-local, .alarm-done { grid-area: 5 / 2; justify-self: start; }
   #tab1 .alarm-local, .alarm-done { margin-top: 10px; }
   .alarm-code { padding: 3px 6px; }
@@ -321,8 +303,29 @@
 
 .kessel-sms { white-space: pre-wrap; overflow-wrap: anywhere; }
 .kessel-alarm-card { overflow-x: auto; }
-#p08_history_table td:first-child { width: 33%; }
+#p08_history_table { table-layout: fixed; }
+#p08_history_table th:first-child { width: 12rem; }
+#p08_history_table th:nth-child(2) { width: 6rem; }
+#p08_history_table th:nth-child(3) { width: 9rem; }
+#p08_history_table th:nth-child(4) { width: 5rem; }
+#p08_history_table td:first-child { width: auto; font-variant-numeric: tabular-nums; }
+#p08_history_table td:nth-child(2) { color: var(--ui-muted); }
+#p08_history_table td:is(:nth-child(2), :nth-child(4)) { font-family: ui-monospace, Menlo, monospace; }
+#p08_history_table small { display: block; color: var(--ui-muted); margin-top: 3px; }
+@container (max-width: 760px) {
+  #p08_history_table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #p08_history_table tbody { display: block; }
+  #p08_history_table tr { display: grid; grid-template-columns: auto 1fr auto auto; gap: 5px 10px; padding: 12px 4px; border-bottom: 1px solid var(--ui-border); }
+  #p08_history_table td { padding: 0; border: 0; background: transparent; }
+  #p08_history_table td:nth-child(-n+3) { color: var(--ui-muted); font-size: 12px; }
+  #p08_history_table td:first-child { grid-column: 1 / 3; }
+  #p08_history_table td:nth-child(3) { max-width: 7rem; }
+  #p08_history_table td:last-child { grid-column: 2 / -1; }
+}
+@container (max-width: 350px) {
+  #p08_history_table tr { grid-template-columns: auto 1fr auto; }
+  #p08_history_table td:nth-child(3) { grid-column: 1 / -1; max-width: none; }
+}
 .kessel-history-filter { max-width: 13rem; }
 #p08_history > p { margin: 0; }
-.kessel-alarm-card td:last-child { overflow-wrap: anywhere; }
 .tools-firmware .tools-update-methods { grid-template-columns: minmax(0, 1fr); }

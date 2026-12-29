@@ -3,6 +3,7 @@
 #include <WiFiMgn.h>
 #include <kessel.h>
 #include <cassert>
+#include <cmath>
 #include <map>
 #include <vector>
 
@@ -14,6 +15,8 @@ KesselRecord records[KESSEL_RECORD_LIMIT]{};
 KesselModem modem([](const char *) { return true; }, [](uint32_t) { return true; }, [](const char *) { return true; });
 uint32_t latest = 0, revision = 0, sent = 0;
 bool storage = true;
+uint32_t pending = 0;
+const std::string smsTopic = KESSEL_MQTT_TOPIC "/sms";
 std::string subscription;
 std::map<std::string, std::string> messages;
 std::vector<std::string> events;
@@ -51,11 +54,19 @@ bool kesselStorageAvailable() { return storage; }
 const KesselRecord *kesselRecord(uint32_t s) {
   return s && s <= latest && latest - s < KESSEL_RECORD_LIMIT ? &records[(s - 1) % KESSEL_RECORD_LIMIT] : nullptr;
 }
-const KesselRecord *kesselNextPending(KesselDelivery) { return nullptr; }
-bool kesselMarkDelivered(uint32_t, KesselDelivery) { return true; }
+const KesselRecord *kesselNextPending(KesselDelivery) { return kesselRecord(pending); }
+bool kesselMarkDelivered(uint32_t sequence, KesselDelivery delivery) {
+  assert(delivery == KESSEL_MQTT && pending == sequence);
+  pending = 0;
+  return true;
+}
 
 bool mqttIsConnected() { return true; }
-uint16_t mqttPublishQoS1(const char *, const char *) { return 1; }
+uint16_t mqttPublishQoS1(const char *topic, const char *payload) {
+  assert(topic == smsTopic);
+  messages[topic] = payload;
+  return 1;
+}
 const char *addTopic(const char *suffix) {
   static std::string topic;
   topic = std::string(config.mqtt.topic) + suffix;
@@ -139,6 +150,43 @@ int main() {
   mqttCustomConnected();
   cycle();
   assert(events.size() == count);
+
+  const auto publishSms = [](const char *text) {
+    pending = latest + 1;
+    sms(text);
+    const auto doc = parse(messages.at(smsTopic));
+    assert(doc["sequence"] == latest);
+    mqttCustomPublished(1);
+    cycle();
+    assert(!pending);
+    return doc;
+  };
+  const char log[] = "von: RUECKSTAU E:010(Logbuch gelesen)E:010(Logbuch gelesen)";
+  const auto first = publishSms(log);
+  assert(first["events"].size() == 1 && first["events"][0]["event_id"] == "010");
+  assert(first["text"] == log); // Raw MQTT field remains compatible.
+  const auto second = publishSms(log);
+  assert(first["received_at"] == second["received_at"] && first["sequence"] != second["sequence"]);
+  assert(events.size() == count + 2 && parse(events.back())["sequence"] == latest);
+  const auto mixed = publishSms("von: RUECKSTAU E:072(Motor)E:072(Motor)E:080(Klappe ge|ffnet)");
+  assert(mixed["station"] == "RUECKSTAU" && mixed["events"].size() == 2);
+  assert(mixed["events"][0]["alarm"] == true && mixed["events"][1]["alarm"] == false);
+  assert(mixed["events"][1]["index"] == 2 && mixed["events"][1]["event_text"] == "Klappe geöffnet");
+  assert(events.size() == count + 4 && parse(events.back())["index"] == 2);
+  assert(parse(messages.at(state))["last_message"] == "Klappe geöffnet");
+  assert(parse(messages.at(state))["unacknowledged"] == 2);
+  const auto transitions = publishSms("von: A E:019(Off)E:042(On)E:019(Off)");
+  assert(transitions["events"].size() == 2 && parse(messages.at(state))["last_id"] == "019");
+  assert(parse(messages.at(state))["power_failure"] == "ON");
+  const auto invalid = publishSms("von: A E:999(Unknown)E:07");
+  assert(invalid["incomplete"] == true && invalid["events"][0]["unknown"] == true);
+  assert(parse(events.back())["unknown"] == true && parse(events.back())["event_type"] == "info");
+  const auto stats = publishSms("von: RUECKSTAU Netz 00010.4h Netzausf. 00186.8h R.stau 0000.0h R.Stau 0000x Klappe 0008x");
+  assert(stats["events"].size() == 0 && stats["statistics"]["backwater_hours"] == 0);
+  assert(std::abs(stats["statistics"]["mains_hours"].as<double>() - 10.4) < 0.001);
+  assert(std::abs(stats["statistics"]["outage_hours"].as<double>() - 186.8) < 0.001);
+  assert(stats["statistics"]["backwater_count"] == 0 && stats["statistics"]["flap_count"] == 8);
+  assert(parse(events.back())["event_id"].isNull() && parse(messages.at(state))["station"] == "RUECKSTAU");
   const auto feed = [](const std::string &bytes) {
     for (const auto byte : bytes) modem.receive(byte, ++tick);
     cycle();

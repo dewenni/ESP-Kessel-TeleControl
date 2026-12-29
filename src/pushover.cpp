@@ -15,7 +15,7 @@ struct PushMessage {
   char token[sizeof(config.pushover.token)];
   char user[sizeof(config.pushover.user_key)];
   char title[sizeof(config.wifi.hostname)];
-  char text[KESSEL_SMS_SIZE];
+  std::string text;
   uint32_t sequence;
 };
 
@@ -130,7 +130,7 @@ void pushoverCyclic() {
   const auto *record = test ? nullptr : kesselNextPending(KESSEL_PUSHOVER);
   if (!test && !record) return;
   job.sequence = test ? 0 : record->sequence;
-  snprintf(job.text, sizeof(job.text), "%s", test ? testText : record->text);
+  job.text = test ? std::string(testText) : KesselSms(record->text).summary(config.lang == 0, true);
   snprintf(job.title, sizeof(job.title), "%s", config.wifi.hostname);
   snprintf(job.token, sizeof(job.token), "%s", config.pushover.token);
   snprintf(job.user, sizeof(job.user), "%s", config.pushover.user_key);

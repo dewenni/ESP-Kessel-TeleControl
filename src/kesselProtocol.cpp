@@ -341,23 +341,142 @@ bool nextKesselEvent(const char *&cursor, KesselEvent &event) {
     memcpy(event.id, id, 3);
     event.id[3] = '\0';
     event.text = text;
-    event.length = end - text;
+    event.length = static_cast<uint16_t>(end - text);
+    event.index = event.lastIndex = 0;
     cursor = end + 1;
     return true;
   }
   return false;
 }
 
+namespace {
+std::string_view trim(std::string_view text) {
+  constexpr char space[] = " \t\r\n";
+  const auto first = text.find_first_not_of(space);
+  if (first == text.npos) return {};
+  return text.substr(first, text.find_last_not_of(space) - first + 1);
+}
+
+// Parse the five counters only if the entire statistics payload matches.
+bool readCounters(std::string_view rest, std::string_view (&values)[5]) {
+  constexpr std::string_view labels[] = {"Netz ", "Netzausf. ", "R.stau ", "R.Stau ", "Klappe "};
+  for (size_t i = 0; i < 5; ++i) {
+    if (rest.substr(0, labels[i].size()) != labels[i]) return false;
+    rest.remove_prefix(labels[i].size());
+    const size_t digits = rest.find_first_not_of("0123456789");
+    if (!digits || digits == rest.npos || digits > 9) return false;
+    const bool hours = i < 3;
+    const size_t length = digits + (hours ? 2 : 0);
+    if (rest.size() <= length || rest[length] != (hours ? 'h' : 'x')) return false;
+    if (hours && (rest[digits] != '.' || !digit(rest[digits + 1]))) return false;
+    auto value = rest.substr(0, length);
+    while (value.size() > 1 && value[0] == '0' && digit(value[1])) value.remove_prefix(1);
+    values[i] = value;
+    rest = trim(rest.substr(length + 1));
+  }
+  if (rest.empty()) return true;
+  values[4] = {};
+  return false;
+}
+} // namespace
+
 std::string_view kesselStationName(const char *sms) {
   if (strncmp(sms, "von:", 4) != 0) return {};
-  const char *start = sms + 4;
-  while (*start == ' ' || *start == '\t') ++start;
-  const char *end = start;
+  const std::string_view body(sms + 4);
+  auto end = body.find("E:");
+  if (end == body.npos) end = body.rfind(" Netz ");
+  return end == body.npos ? std::string_view{} : trim(body.substr(0, end));
+}
+
+KesselSms::KesselSms(const char *text, uint64_t ack)
+    : raw(text), station(kesselStationName(text)), acknowledged(ack) {
+  const char *cursor = station.empty() ? text : station.data() + station.size();
+  const auto body = trim(cursor);
+  if (body.substr(0, 5) == "Netz " && readCounters(body, counters)) return;
+
+  const char *previous = cursor;
   KesselEvent event;
-  if (!nextKesselEvent(end, event)) return {};
-  end = event.text - 6;
-  while (end > start && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n')) --end;
-  return {start, static_cast<size_t>(end - start)};
+  uint8_t index = 0;
+  while (nextKesselEvent(cursor, event)) {
+    if (index >= sizeof(events) / sizeof(events[0])) {
+      incomplete = true;
+      return;
+    }
+    const char *start = event.text - 6;
+    if (!trim({previous, static_cast<size_t>(start - previous)}).empty()) incomplete = true;
+    previous = cursor;
+    event.index = event.lastIndex = index++;
+    // Use exact bytes, not just the code. Some codes have several meanings.
+    size_t i = 0;
+    while (i < count && (memcmp(events[i].id, event.id, 3) || events[i].value() != event.value())) ++i;
+    if (i == count) {
+      events[count++] = event;
+    } else {
+      events[i].lastIndex = event.index;
+      // Preserve acknowledgements made with firmware that showed every copy.
+      if (ack & (uint64_t{1} << event.index)) acknowledged |= uint64_t{1} << events[i].index;
+    }
+  }
+  if (count) incomplete |= !trim(previous).empty();
+  else incomplete = body.find("E:") != body.npos || body.substr(0, 5) == "Netz ";
+}
+
+// German characters in the Comfort's GSM alphabet. Keep existing UTF-8 intact.
+std::string kesselUtf8(std::string_view text) {
+  std::string result;
+  result.reserve(text.size());
+  for (const char c : text) {
+    switch (c) {
+    case '[': result += "Ä"; break;
+    case '\\': result += "Ö"; break;
+    case '^': result += "Ü"; break;
+    case '{': result += "ä"; break;
+    case '|': result += "ö"; break;
+    case '~': result += "ü"; break;
+    case '\x1e': result += "ß"; break;
+    default: result += c;
+    }
+  }
+  return result;
+}
+
+bool kesselKnownCode(const char *id) {
+  // IDs from the TeleControl help table plus 000 as sent by the Comfort.
+  if (!id || strlen(id) != 3 || !digit(id[0]) || !digit(id[1]) || !digit(id[2])) return false;
+  const int code = (id[0] - '0') * 100 + (id[1] - '0') * 10 + id[2] - '0';
+  return code <= 43 || (code >= 51 && code <= 69) || (code >= 71 && code <= 83) ||
+         (code >= 91 && code <= 97) || (code >= 111 && code <= 120) ||
+         (code >= 131 && code <= 135) || (code >= 151 && code <= 153) ||
+         code == 201 || code == 202 || code == 251 || code == 252 ||
+         (code >= 301 && code <= 322) || code == 351;
+}
+
+std::string KesselSms::summary(bool german, bool includeStation) const {
+  std::string result;
+  if (includeStation && !station.empty()) result = kesselUtf8(station) + "\n";
+  if (statistics()) {
+    static constexpr const char *labels[][5] = {
+      {"Mains", "Power outage", "Backwater", "Backwater events", "Flap cycles"},
+      {"Netz", "Netzausfall", "Rückstau", "Rückstauereignisse", "Klappenzyklen"}
+    };
+    for (size_t i = 0; i < 5; ++i) {
+      if (i) result += " · ";
+      result += labels[german][i];
+      result += ' ';
+      for (char c : counters[i]) result += german && c == '.' ? ',' : c;
+      if (i < 3) result += " h";
+    }
+    return result;
+  }
+  if (!count) return kesselUtf8(trim(raw));
+  for (const auto &event : *this) {
+    if (event.index) result += '\n';
+    result += event.id;
+    result += "  ";
+    result += kesselUtf8(event.value());
+  }
+  if (incomplete) result += german ? "\nUnvollständige Meldung" : "\nIncomplete message";
+  return result;
 }
 
 void kesselStation(const char *sms, char *station, size_t capacity) {
@@ -404,22 +523,12 @@ uint64_t kesselAlarmBit(const char *sms, uint8_t eventIndex) {
 }
 
 void KesselRecentAlarms::add(const char *sms, uint32_t sequence, uint64_t acknowledged, bool showAcknowledged) {
-  const auto station = kesselStationName(sms);
-  KesselEvent event;
-  for (uint8_t index = 0; nextKesselEvent(sms, event); ++index) {
+  const KesselSms message(sms, acknowledged);
+  const auto station = message.station;
+  for (const auto &event : message) {
+    const auto index = event.index;
     const std::string_view id(event.id);
-    // TeleControl events for power restoration and end of backwater.
-    const auto clears = kesselClearedAlarm(id);
-    if (!station.empty() && !clears.empty()) {
-      for (size_t i = 0; i < count; ++i) {
-        auto &alarm = entries[i];
-        if (alarm.state == KesselAlarmState::AwaitingClear && alarm.station == station && alarm.event.id == clears) {
-          alarm.state = KesselAlarmState::Cleared;
-          alarm.clearedSequence = sequence;
-        }
-      }
-    }
-    if (!kesselIsAlarm(event.id) || bool(acknowledged & (uint64_t{1} << index)) != showAcknowledged) continue;
+    if (!kesselIsAlarm(event.id) || bool(message.acknowledged & (uint64_t{1} << index)) != showAcknowledged) continue;
     ++total;
     if (count == limit) {
       std::move(entries + 1, entries + count, entries);
@@ -428,5 +537,20 @@ void KesselRecentAlarms::add(const char *sms, uint32_t sequence, uint64_t acknow
     const bool hasClearEvent = id == "019" || id == "074";
     const auto state = hasClearEvent && !station.empty() ? KesselAlarmState::AwaitingClear : KesselAlarmState::Unknown;
     entries[count++] = {event, station, sequence, 0, state, index};
+  }
+  if (station.empty()) return;
+  // A repeated alarm or clearance may straddle its opposite within one SMS.
+  // Use the last position of each pair while displaying its first occurrence.
+  for (const auto &event : message) {
+    const auto clears = kesselClearedAlarm(event.id);
+    if (clears.empty()) continue;
+    for (size_t i = 0; i < count; ++i) {
+      auto &alarm = entries[i];
+      if (alarm.sequence == sequence && alarm.event.lastIndex > event.lastIndex) continue;
+      if (alarm.state == KesselAlarmState::AwaitingClear && alarm.station == station && alarm.event.id == clears) {
+        alarm.state = KesselAlarmState::Cleared;
+        alarm.clearedSequence = sequence;
+      }
+    }
   }
 }

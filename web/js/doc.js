@@ -159,31 +159,14 @@ function updateAlarmDays() {
   });
 }
 
-function alarmRow(alarm, original, expanded) {
+function alarmRow(alarm) {
   const row = document.getElementById("p01_alarm_row").content.firstElementChild.cloneNode(true);
-  const toggle = row.querySelector(".alarm-toggle");
-  const body = row.querySelector(".alarm-original");
   const local = row.querySelector(".alarm-local");
   const clearance = row.querySelector(".alarm-clearance");
-  const key = "sms-" + alarm.sequence + "-" + alarm.index;
   row.classList.toggle("acknowledged", alarm.acknowledged);
   row.querySelector("time").textContent = alarm.time?.slice(11) || "—";
   row.querySelector(".alarm-code").textContent = alarm.id;
   row.querySelector(".alarm-name").textContent = alarm.text || "—";
-  if (original) {
-    body.id = key;
-    body.hidden = !expanded.has(key);
-    setAlarmLabel(body.firstElementChild, "kessel_original");
-    body.lastElementChild.textContent = original;
-    toggle.setAttribute("aria-controls", key);
-    toggle.setAttribute("aria-expanded", String(!body.hidden));
-    toggle.addEventListener("click", () => {
-      body.hidden = !body.hidden;
-      toggle.setAttribute("aria-expanded", String(!body.hidden));
-    });
-  } else {
-    toggle.disabled = true;
-  }
   if (alarm.state === "pending") {
     clearance.hidden = false;
     clearance.classList.add("is-active");
@@ -217,7 +200,7 @@ function alarmRow(alarm, original, expanded) {
 
 function renderDashboardAlarms() {
   if (!dashboardMessages) return;
-  const {alarms, available, last, originals, unacknowledged, acknowledged} = dashboardMessages;
+  const {alarms, available, unacknowledged, acknowledged} = dashboardMessages;
   const done = acknowledged ?? alarms.filter(alarm => alarm.acknowledged).length;
   const counts = {open: unacknowledged, done, all: unacknowledged + done};
   const active = available && unacknowledged > 0;
@@ -236,11 +219,10 @@ function renderDashboardAlarms() {
   });
 
   const list = document.getElementById("p01_alarm_list");
-  const expanded = new Set(Array.from(list.querySelectorAll(".alarm-original:not([hidden])"), body => body.id));
   const visible = available ? alarms.filter(alarm => dashboardFilter === "all" ||
     alarm.acknowledged === (dashboardFilter === "done")) : [];
   // The ESP sends two groups. Merge by arrival order even for identical or missing times.
-  visible.sort((a, b) => b.sequence - a.sequence || b.index - a.index);
+  visible.sort((a, b) => b.sequence - a.sequence || a.index - b.index);
   const rows = [];
   let previousDay;
   for (const alarm of visible) {
@@ -252,8 +234,7 @@ function renderDashboardAlarms() {
       rows.push(heading);
       previousDay = day;
     }
-    const original = last?.sequence === alarm.sequence ? last.text : originals?.[alarm.sequence];
-    rows.push(alarmRow(alarm, original, expanded));
+    rows.push(alarmRow(alarm));
   }
   if (!rows.length) {
     const empty = document.createElement("p");

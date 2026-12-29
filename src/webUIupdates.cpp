@@ -28,20 +28,18 @@ void updateKesselMessages() {
   if (const auto *record = kesselRecord(latest)) {
     JsonObject last = doc["last"].to<JsonObject>();
     last["sequence"] = record->sequence;
-    last["text"] = record->text;
-    char station[KESSEL_SMS_SIZE];
-    kesselStation(record->text, station, sizeof(station));
-    last["station"] = station;
+    const KesselSms sms(record->text);
+    last["text"] = sms.summary(config.lang == 0);
+    last["station"] = kesselUtf8(sms.station);
     receivedTime(last, *record);
   }
 
   doc["available"] = kesselStorageAvailable();
   const auto &modem = kesselModem();
   doc["comfortAck"] = comfortAckName(modem.ackState());
-  doc["comfortStation"] = modem.ackStation();
+  doc["comfortStation"] = kesselUtf8(modem.ackStation());
   doc["canRequestAck"] = modem.canRequestAck() && !setupMode;
   JsonArray alarms = doc["alarms"].to<JsonArray>();
-  JsonObject originals = doc["originals"].to<JsonObject>();
   const uint32_t count = latest < KESSEL_RECORD_LIMIT ? latest : KESSEL_RECORD_LIMIT;
   for (bool acknowledged : {false, true}) {
     KesselRecentAlarms recent;
@@ -59,18 +57,10 @@ void updateKesselMessages() {
       entry["acknowledged"] = acknowledged;
       // The next group reuses recent's stack storage. Keep an owned copy of the ID.
       entry["id"] = String(alarm.event.id);
-      entry["text"] = String(alarm.event.text, alarm.event.length);
+      entry["text"] = kesselUtf8(alarm.event.value());
       entry["state"] = alarm.state == KesselAlarmState::AwaitingClear ? "pending"
                        : alarm.state == KesselAlarmState::Cleared ? "cleared" : "unknown";
-      if (const auto *record = kesselRecord(alarm.sequence)) {
-        receivedTime(entry, *record);
-        // Share one original per SMS across events and both acknowledgement groups.
-        if (alarm.sequence != latest) {
-          char key[11];
-          snprintf(key, sizeof(key), "%lu", static_cast<unsigned long>(alarm.sequence));
-          originals[key] = record->text;
-        }
-      }
+      if (const auto *record = kesselRecord(alarm.sequence)) receivedTime(entry, *record);
       if (const auto *record = kesselRecord(alarm.clearedSequence)) receivedTime(entry, *record, "clearedAt");
     }
   }
@@ -267,15 +257,34 @@ void webReadKesselHistory(uint32_t clientId, const char *value) {
   reply["latest"] = latest;
   reply["available"] = kesselStorageAvailable();
   JsonArray entries = reply["entries"].to<JsonArray>();
+  size_t rows = 0;
+  // Page by whole SMS, even when one message contains many events.
   for (uint32_t count = 0; count < historyBatchSize && sequence >= oldest; ++count, --sequence) {
     const auto *record = kesselRecord(sequence);
     if (!record) continue;
+    const KesselSms sms(record->text);
+    const size_t messageRows = sms.count ? sms.count : 1;
+    if (rows && rows + messageRows > 16) break;
+    rows += messageRows;
     JsonObject entry = entries.add<JsonObject>();
-    entry["text"] = record->text;
-    entry["alarm"] = kesselHasAlarm(record->text);
+    entry["sequence"] = record->sequence;
+    entry["station"] = kesselUtf8(sms.station);
     receivedTime(entry, *record);
+    if (sms.incomplete) entry["incomplete"] = true;
+    if (!sms.count) {
+      if (sms.statistics()) entry["statistics"] = true;
+      entry["text"] = sms.summary(config.lang == 0);
+      continue;
+    }
+    JsonArray events = entry["events"].to<JsonArray>();
+    for (const auto &event : sms) {
+      JsonObject item = events.add<JsonObject>();
+      item["id"] = std::string(event.id);
+      item["text"] = kesselUtf8(event.value());
+      if (kesselIsAlarm(event.id)) item["alarm"] = true;
+      if (!kesselKnownCode(event.id)) item["unknown"] = true;
+    }
   }
-
   reply["next"] = sequence >= oldest ? sequence + 1 : 0;
   webUI.wsSendClient(clientId, reply);
 }

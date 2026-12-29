@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 constexpr size_t KESSEL_SMS_SIZE = 320;
@@ -66,13 +67,37 @@ private:
 struct KesselEvent {
   char id[4];
   const char *text;
-  size_t length;
+  uint16_t length;
+  uint8_t index; // Original zero-based position, including earlier duplicates.
+  uint8_t lastIndex;
+
+  std::string_view value() const { return {text, length}; }
 };
 
 bool nextKesselEvent(const char *&cursor, KesselEvent &event);
 std::string_view kesselStationName(const char *sms);
 void kesselStation(const char *sms, char *station, size_t capacity);
 bool kesselIsAlarm(const char *id);
+bool kesselKnownCode(const char *id);
+std::string kesselUtf8(std::string_view text);
+
+// Non-owning view of one stored SMS. Never copy or change the NVS record.
+struct KesselSms {
+  explicit KesselSms(const char *raw, uint64_t acknowledged = 0);
+  const KesselEvent *begin() const { return events; }
+  const KesselEvent *end() const { return events + count; }
+  std::string summary(bool german, bool includeStation = false) const;
+
+  const char *raw;
+  std::string_view station;
+  KesselEvent events[(KESSEL_SMS_SIZE - 1) / 7];
+  size_t count = 0;
+  bool incomplete = false;
+  uint64_t acknowledged;
+  // Mains hours, outage hours, backwater hours, backwater count, flap count.
+  std::string_view counters[5]{};
+  bool statistics() const { return !counters[4].empty(); }
+};
 std::string_view kesselClearedAlarm(std::string_view id);
 bool kesselHasAlarm(const char *sms);
 

@@ -1,5 +1,6 @@
 #include <ArduinoJson.h>
 #include <atomic>
+#include <cstdlib>
 #include <kessel.h>
 #include <mqtt.h>
 #include <mqttDiscovery.h>
@@ -52,19 +53,28 @@ void mqttCustomCyclic() {
   doc["sequence"] = record->sequence;
   if (record->receivedAt) doc["received_at"] = record->receivedAt;
   else doc["received_at"] = nullptr;
+  const KesselSms sms(record->text);
+  // Preserve the established raw field, including unparsed fragments.
   doc["text"] = record->text;
-  char station[KESSEL_SMS_SIZE];
-  kesselStation(record->text, station, sizeof(station));
-  doc["station"] = station;
+  doc["station"] = kesselUtf8(sms.station);
+  if (sms.incomplete) doc["incomplete"] = true;
+  if (sms.statistics()) {
+    JsonObject stats = doc["statistics"].to<JsonObject>();
+    stats["mains_hours"] = atof(sms.counters[0].data());
+    stats["outage_hours"] = atof(sms.counters[1].data());
+    stats["backwater_hours"] = atof(sms.counters[2].data());
+    stats["backwater_count"] = strtoul(sms.counters[3].data(), nullptr, 10);
+    stats["flap_count"] = strtoul(sms.counters[4].data(), nullptr, 10);
+  }
 
   JsonArray events = doc["events"].to<JsonArray>();
-  const char *cursor = record->text;
-  KesselEvent event;
-  while (nextKesselEvent(cursor, event)) {
+  for (const auto &event : sms) {
     JsonObject item = events.add<JsonObject>();
+    item["index"] = event.index;
     item["event_id"] = event.id;
-    item["event_text"] = String(event.text, event.length);
+    item["event_text"] = kesselUtf8(event.value());
     item["alarm"] = kesselIsAlarm(event.id);
+    if (!kesselKnownCode(event.id)) item["unknown"] = true;
   }
 
   String payload;

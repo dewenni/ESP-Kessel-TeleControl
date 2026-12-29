@@ -94,12 +94,13 @@ bool publishDiscovery() {
 }
 
 // States have a 255-character limit in Home Assistant. Never split a UTF-8 character.
-std::string sensorText(const char *text, size_t length) {
-  if (length > 255) {
-    length = 255;
+std::string sensorText(std::string text) {
+  if (text.size() > 255) {
+    size_t length = 255;
     while ((text[length] & 0xc0) == 0x80) --length;
+    text.resize(length);
   }
-  return std::string(text, length);
+  return text;
 }
 
 void addHistory(JsonDocument &doc, uint32_t latest) {
@@ -114,6 +115,7 @@ void addHistory(JsonDocument &doc, uint32_t latest) {
     if (!record) continue;
     alarms.add(record->text, record->sequence, record->acknowledged);
     const bool sameStation = !station.empty() && kesselStationName(record->text) == station;
+    // Replay the original transitions for state, including alarm → clear → alarm.
     const char *cursor = record->text;
     KesselEvent event;
     while (nextKesselEvent(cursor, event)) {
@@ -142,12 +144,12 @@ void addHistory(JsonDocument &doc, uint32_t latest) {
   doc["last_message"] = nullptr;
   doc["received_at"] = nullptr;
   if (!last) return;
-  if (!station.empty()) doc["station"] = sensorText(station.data(), station.size());
+  if (!station.empty()) doc["station"] = sensorText(kesselUtf8(station));
   if (lastEvent.text) {
-    doc["last_id"] = lastEvent.id;
-    doc["last_message"] = sensorText(lastEvent.text, lastEvent.length);
+    doc["last_id"] = std::string(lastEvent.id);
+    doc["last_message"] = sensorText(kesselUtf8(lastEvent.value()));
   } else {
-    doc["last_message"] = sensorText(last->text, strlen(last->text));
+    doc["last_message"] = sensorText(KesselSms(last->text).summary(config.lang == 0));
   }
   if (last->receivedAt) {
     const time_t received = last->receivedAt;
@@ -203,29 +205,29 @@ bool publishState(const State &state) {
   return publishJson(addTopic("/ha/state"), doc, true);
 }
 
-// One live event per code, including repeated codes within the same SMS.
+// One live event per distinct code and text in each SMS.
 // Replaying the persistent QoS 1 /sms queue must never re-trigger automations.
 void publishEvents(const KesselRecord &record) {
   JsonDocument doc;
   doc["sequence"] = record.sequence;
   if (record.receivedAt) doc["received_at"] = record.receivedAt;
   else doc["received_at"] = nullptr;
-  doc["station"] = std::string(kesselStationName(record.text));
-  const char *cursor = record.text;
-  uint8_t index = 0;
-  KesselEvent event;
-  while (nextKesselEvent(cursor, event)) {
-    doc["index"] = index++;
+  const KesselSms sms(record.text);
+  doc["station"] = kesselUtf8(sms.station);
+  if (sms.incomplete) doc["incomplete"] = true;
+  for (const auto &event : sms) {
+    doc["index"] = event.index;
     doc["event_id"] = event.id;
-    doc["event_text"] = std::string(event.text, event.length);
+    doc["event_text"] = kesselUtf8(event.value());
+    doc["unknown"] = !kesselKnownCode(event.id);
     doc["event_type"] = kesselIsAlarm(event.id) ? "alarm"
                         : kesselClearedAlarm(event.id).empty() ? "info" : "clear";
     if (!publishJson(addTopic("/ha/event"), doc, false)) return;
   }
-  if (!index) {
+  if (!sms.count) {
     doc["event_type"] = "info";
     doc["event_id"] = nullptr;
-    doc["event_text"] = record.text;
+    doc["event_text"] = sms.summary(config.lang == 0);
     doc["index"] = 0;
     publishJson(addTopic("/ha/event"), doc, false);
   }

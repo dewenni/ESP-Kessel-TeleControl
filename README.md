@@ -133,7 +133,7 @@ The WebUI is available in English and German. To change the language on first bo
 
 ### Dashboard
 
-The **Alarm timeline** opens with **Unacknowledged** selected. Switch to **Acknowledged** or **All** to change the view. Select an alarm to expand the original SMS.
+The **Alarm timeline** opens with **Unacknowledged** selected. Switch to **Acknowledged** or **All** to change the view.
 
 The counters cover every alarm event in the **last 24 stored SMS messages**. One SMS can contain multiple events. The timeline shows the five most recent alarms per status, grouped by the ESP32’s local date. When you confirm an alarm locally, the next older entry takes its place.
 
@@ -143,10 +143,14 @@ Change the **Installation name** under **Settings → Device** to customise the 
 
 | Page | What you will find |
 | --- | --- |
-| **Messages** | The last 24 complete SMS messages survive a restart. **Alarms only** shows messages that contain at least one fault or warning. |
+| **Messages** | One row per event with the reception time, SMS ID, station, code and text. **Alarms only** hides individual informational events. |
 | **System** | Network status, baud rate, serial errors, message storage and the number of messages overwritten since boot while awaiting delivery. |
 | **Logger** | System messages in RAM. Clearing the log leaves stored KESSEL messages intact. |
 | **Help** | Wiring, settings and a searchable message table. Try `72`, `072`, `E:072` or `motor`. |
+
+The ESP keeps the last 24 SMS messages across restarts. All events from one SMS share the same **SMS ID** and reception time and appear in their original order. If both code and text repeat within one SMS, only the first occurrence appears. For example, two copies of `E:010(Logbuch gelesen)` in one SMS produce one row. Events from separate SMS messages stay separate even when their timestamps match.
+
+The test message appears as **Operating statistics** with hours on mains power, hours without power, hours of backwater, the number of backwater events and the flap cycle count. The table flags unknown codes and incomplete messages.
 
 **AT diagnostics** – In **Logger**, set the level to **Debug** and enable recording. Lines tagged `KESSEL` also appear in the serial monitor at 115200 baud. `RX` comes from the Comfort and `TX` is the ESP’s reply. The leading baud rate refers to the modem port. `Idle probe` indicates automatic baud rate detection. Look for `SMS stored` to confirm that the ESP saved a message. The AT trace omits phone numbers, PINs and SMS content. Restore the previous log level after testing.
 
@@ -202,12 +206,14 @@ Enable MQTT under **Settings → Integrations**. Enter the broker, port and cred
   "text": "von: Keller E:072(Motorfehler)",
   "station": "Keller",
   "events": [
-    { "event_id": "072", "event_text": "Motorfehler", "alarm": true }
+    { "index": 0, "event_id": "072", "event_text": "Motorfehler", "alarm": true }
   ]
 }
 ```
 
-`sequence` is the local SMS number. `received_at` contains Unix time in seconds (UTC) or `null` if the ESP32 clock was unset at reception. The `events` array can contain multiple entries. Treat `event_id` as a string to preserve leading zeros. The original SMS text is preserved in the language of the controller.
+`sequence` is the local SMS number. `received_at` contains Unix time in seconds (UTC) or `null` if the ESP32 clock was unset at reception. `text` preserves the original SMS. The `events` array contains each distinct code and text pair once and decodes German GSM characters. `index` is the zero-based position among the recognised events in the original SMS. Skipped duplicates can leave gaps. Treat `event_id` as a string to preserve leading zeros.
+
+Unknown codes carry an `unknown` flag on the event. Incomplete messages carry an `incomplete` flag on the SMS. A complete operating report adds a `statistics` object with `mains_hours`, `outage_hours`, `backwater_hours`, `backwater_count` and `flap_count`.
 
 ## Home Assistant
 
@@ -234,7 +240,7 @@ Enable MQTT under **Settings → Integrations**. Enter the broker, port and cred
 | Backwater reported, power failure reported | Each follows the most recent matching report from the station in the latest SMS. Codes `074` and `019` set the respective states, while `083` and `042` clear them. Without a station name or matching report, the state is unknown. |
 | Station, last message, last message ID, last received | For multiple codes, the sensors show the final code and its text. The timestamp is unknown if the clock was unset at reception. |
 | Comfort acknowledgement | Tracks the reply SMS. Code `201` confirms only that the buzzer was silenced. Use the WebUI to acknowledge alarms. |
-| New message | One event per code with type `alarm`, `info` or `clear`. An SMS without a recognised code produces one informational event. |
+| New message | One event for each distinct code and text pair in an SMS with type `alarm`, `info` or `clear`. An SMS without a recognised code produces one informational event. |
 | Diagnostics | ESP connectivity, AT traffic, serial errors, lost deliveries, firmware version, network and IP address. |
 
 **Automation example**
@@ -247,7 +253,7 @@ The ESP announces the device on connection and when it receives `online` on `<di
 
 ## Pushover
 
-Enter your [app token and user key](https://pushover.net/api) under **Settings → Integrations → Pushover**. Choose **Alarms** for faults and warnings or **Alarms + Info** for every SMS, including unknown codes. HTTPS delivery requires the ESP32 clock to be set correctly.
+Enter your [app token and user key](https://pushover.net/api) under **Settings → Integrations → Pushover**. Choose **Alarms** for faults and warnings or **Alarms + Info** for every SMS, including unknown codes. Each selected SMS produces one notification with a separate line for each distinct event. HTTPS delivery requires the ESP32 clock to be set correctly.
 
 ### During a network outage
 

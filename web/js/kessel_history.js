@@ -24,13 +24,29 @@ document.addEventListener("DOMContentLoaded", () => {
     const alarmsOnly = filter.value === "alarms";
     const rows = [];
     for (const entry of entries) {
-      if (alarmsOnly && !entry.alarm) continue;
-      const row = document.createElement("tr");
-      row.insertCell().textContent = entry.time || "—";
-      const message = row.insertCell();
-      message.classList.add("kessel-sms");
-      message.textContent = entry.text;
-      rows.push(row);
+      let incomplete = entry.incomplete;
+      for (const event of entry.events || [entry]) {
+        if (alarmsOnly && !event.alarm) continue;
+        const row = document.createElement("tr");
+        row.insertCell().textContent = entry.time || "—";
+        row.insertCell().textContent = entry.sequence ? "#" + String(entry.sequence).padStart(4, "0") : "—";
+        row.insertCell().textContent = entry.station || "—";
+        row.insertCell().textContent = event.id ? "E:" + event.id : "—";
+        const message = row.insertCell();
+        message.className = "kessel-sms";
+        if (entry.statistics) {
+          setAlarmLabel(message.appendChild(document.createElement("span")), "kessel_statistics");
+          message.appendChild(document.createElement("small")).textContent = entry.text;
+        } else {
+          message.textContent = event.text || "—";
+        }
+        if (event.unknown) setAlarmLabel(message.appendChild(document.createElement("small")), "kessel_unknown_code");
+        if (incomplete) {
+          setAlarmLabel(message.appendChild(document.createElement("small")), "kessel_incomplete");
+          incomplete = false;
+        }
+        rows.push(row);
+      }
     }
     table.tBodies[0].replaceChildren(...rows);
     table.hidden = rows.length === 0;

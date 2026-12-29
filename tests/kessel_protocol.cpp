@@ -227,7 +227,55 @@ static void testTeleControlAlarms() {
   assert(alarms.entries[0].state == KesselAlarmState::Unknown);
 }
 
+static void testSmsEvents() {
+  const char raw[] = "von: RUECKSTAU E:010(Logbuch gelesen)E:010(Logbuch gelesen)";
+  const KesselSms log(raw);
+  assert(log.count == 1 && !log.incomplete && log.station == "RUECKSTAU");
+  assert(log.summary(true, true) == "RUECKSTAU\n010  Logbuch gelesen");
+  assert(log.events[0].index == 0 && log.events[0].lastIndex == 1);
+  assert(std::string(raw) == "von: RUECKSTAU E:010(Logbuch gelesen)E:010(Logbuch gelesen)");
+
+  const KesselSms flap("von:  RUECKSTAU  E:000(Klappe Handbetrieb)E:073(Klappe geschlossen)E:080(Klappe ge|ffnet)");
+  assert(flap.count == 3 && !flap.incomplete && flap.station == "RUECKSTAU");
+  assert(flap.summary(true) == "000  Klappe Handbetrieb\n073  Klappe geschlossen\n080  Klappe geöffnet");
+  assert(kesselUtf8("[\\^{|~\x1e geöffnet") == "ÄÖÜäöüß geöffnet");
+  assert(kesselKnownCode("000") && kesselKnownCode("010") && kesselKnownCode("351"));
+  assert(!kesselKnownCode("999") && !kesselKnownCode("12") && !kesselKnownCode("4xy"));
+  const KesselSms mixed("von: A E:010(X)E:010(Y)E:999(X)E:010(X)");
+  assert(mixed.count == 3 && mixed.events[1].value() == "Y" && mixed.events[2].index == 2);
+  const KesselSms partial("von: A E:019(Broken E:072(Motor)E:00");
+  assert(partial.incomplete && partial.count == 1 && partial.events[0].value() == "Motor");
+  assert(KesselSms("von: A E:01").incomplete);
+  assert(KesselSms("Freitext").summary(true) == "Freitext");
+
+  const KesselSms stats("von: RUECKSTAU Netz 00010.4h Netzausf. 00186.8h R.stau 0000.0h R.Stau 0000x Klappe 0008x");
+  assert(stats.station == "RUECKSTAU" && stats.count == 0 && stats.statistics() && !stats.incomplete);
+  assert(stats.counters[0] == "10.4" && stats.counters[1] == "186.8" && stats.counters[2] == "0.0");
+  assert(stats.counters[3] == "0" && stats.counters[4] == "8");
+  assert(stats.summary(true).find("Netz 10,4 h") == 0 && stats.summary(false).find("Mains 10.4 h") == 0);
+  const KesselSms truncated("von: Station 1 Netz 00010.4h Netzausf. 00186.8h");
+  assert(!truncated.statistics() && truncated.incomplete && truncated.station == "Station 1");
+
+  // Acknowledgements refer to raw positions in flash, even after grouping.
+  const char repeats[] = "von: A E:010(L)E:010(L)E:072(M)E:072(M)E:072(N)";
+  KesselRecentAlarms open, done;
+  open.add(repeats, 1, 8);
+  done.add(repeats, 1, 8, true);
+  assert(done.total == 1 && done.entries[0].eventIndex == 2);
+  assert(open.total == 1 && open.entries[0].eventIndex == 4);
+  assert(kesselAlarmBit(repeats, done.entries[0].eventIndex) == 4);
+  open.add(repeats, 2);
+  assert(open.total == 3 && open.entries[1].sequence == 2);
+
+  KesselRecentAlarms history;
+  history.add("von: A E:019(X)E:042(Y)E:019(X)", 1);
+  assert(history.total == 1 && history.entries[0].state == KesselAlarmState::AwaitingClear);
+  history.add("von: A E:042(Y)E:019(X)E:042(Y)", 2);
+  assert(history.total == 2 && history.entries[0].clearedSequence == 2 && history.entries[1].clearedSequence == 2);
+}
+
 int main() {
+  testSmsEvents();
   testComfortTiming();
   testModemTrace();
   testComfortAck();
