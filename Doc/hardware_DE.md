@@ -69,6 +69,6 @@ Beim C3 bleiben neben dem UART-Beispiel genau sechs freigegebene Pins. Eine mög
 1. Prüfe die Orientierung, beide Masseanschlüsse und die Versorgung. Stelle sicher, dass keine Lötbrücken zwischen benachbarten Pads bestehen.
 2. Lass das Schaltgerät gemäß seiner Anleitung wieder in Betrieb nehmen. Richte den ESP32 nach der [Erstinstallation](../README_DE.md#inbetriebnahme) ein.
 3. Trage unter **Einstellungen → Gerät → GPIO-Zuweisung** die Pins für RX und TX ein. Speichere und starte den ESP32 neu.
-4. Wähle an der Comfort [GSM-Modem und SMS-Ziel](../README_DE.md#comfort-einrichten). Bei eingehenden Befehlen zeigt das Dashboard **AT-Dialog aktiv**. Unter **System** kannst du den Wechsel von 9600 auf 115200 Baud und die seriellen Fehler prüfen.
+4. Wähle an der Comfort [GSM-Modem und SMS-Ziel](../README_DE.md#comfort-einrichten). Bei eingehenden Befehlen zeigt das Dashboard **Modem aktiv**. Unter **System** kannst du den Wechsel von 9600 auf 115200 Baud und die seriellen Fehler prüfen.
 
-**AT-Dialog aktiv** zeigt kürzlich empfangene AT-Befehle. Ob auch die Rückrichtung funktioniert, lässt sich an einem vollständigen Dialog und einer von der Comfort erfolgreich übergebenen Meldung prüfen. Die Pinbeispiele sind noch nicht am realen Aufbau erprobt.
+**Modem aktiv** bedeutet, dass der ESP32 in den letzten drei Minuten AT-Befehle empfangen hat. Ob auch die Rückrichtung funktioniert, lässt sich an einem vollständigen Dialog und einer von der Comfort erfolgreich übergebenen Meldung prüfen. Die Pinbeispiele sind noch nicht am realen Aufbau erprobt.

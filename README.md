@@ -125,7 +125,7 @@ The firmware includes the WebUI. No separate filesystem upload is required. To b
 
 On the controller, open **Settings → Communication** and enter access code `1000`. Choose a unique station name. Enter a phone number including the country code under **Own number**. Select **GSM modem**, enter a number for **SMS destination 1** and enable the message types you want to receive.
 
-The numbers are part of the [Comfort modem configuration](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=6). The ESP32 does not send SMS messages over a cellular network. When the Comfort unit sends AT commands, the dashboard shows **AT traffic active**. The connection starts at 9600 baud and switches to 115200 baud automatically.
+The numbers are part of the [Comfort modem configuration](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=6). The ESP32 does not send SMS messages over a cellular network. When the Comfort unit sends AT commands, the dashboard shows **Modem active**. The connection starts at 9600 baud and switches to 115200 baud automatically.
 
 ## WebUI
 
@@ -133,11 +133,15 @@ The WebUI is available in English and German. To change the language on first bo
 
 ### Dashboard
 
-The **Alarm timeline** opens with **Unacknowledged** selected. Switch to **Acknowledged** or **All** to change the view.
+The dashboard shows the modem status and operating data at the top. The **Alarms** section opens with **Unacknowledged** selected. Switch to **Acknowledged** or **All** to change the view.
 
 The counters cover every alarm event in the **last 24 stored SMS messages**. One SMS can contain multiple events. The timeline shows the five most recent alarms per status, grouped by the ESP32’s local date. When you confirm an alarm locally, the next older entry takes its place.
 
 Change the **Installation name** under **Settings → Device** to customise the dashboard title. The station name in the SMS stays the same. The ESP32 uses it to match alarms with clearance messages.
+
+**Operating data** shows the station’s latest complete report with its reception time and SMS ID. On the FKA Comfort, set the status SMS interval under **Settings → Communication → [3.9.10](https://assets.kessel.de/man/orig/016-004_1382.pdf#page=13)**. You can also request the counters manually by sending a test message.
+
+After six minutes, **Mains operation** includes an estimate in steps of 0.1 h. The ESP32 counts from receipt of the report and pauses between power loss (`019`) and restoration (`042`). Messages can arrive after the actual events. Each new report replaces the estimate. After a restart, a modem timeout or a missing report timestamp, only the reported value is shown. On startup, the ESP32 can restore the report from the last 24 SMS messages.
 
 ### Messages, System and Logger
 
@@ -245,7 +249,7 @@ Unknown codes carry an `unknown` flag on the event. Incomplete messages carry an
 
 **Automation example**
 
-Send a notification when “Backwater reported” turns on. A local acknowledgement leaves that sensor unchanged. A separate alert can report prolonged loss of AT traffic while the ESP remains online. The AT sensor turns off after 15 seconds without a command.
+Send a notification when “Backwater reported” turns on. A local acknowledgement leaves that sensor unchanged. A separate alert can report prolonged loss of AT traffic while the ESP remains online. The AT sensor turns off after three minutes without AT traffic and back on at the next contact.
 
 The broker retains the current state on `<base>/ha/state` and availability on `<base>/status`. Events on `<base>/ha/event` are live only. Use `sequence` and `index` to identify a code within its SMS. Replaying queued messages on `<base>/sms` does not generate fresh live events. Check the alarm count as well when recovering from an outage.
 
@@ -286,8 +290,9 @@ When an older configuration lacks `kessel.name`, the firmware updates the origin
 | Symptom | What to check |
 | --- | --- |
 | **Not configured** | Are RX and TX valid, different and unused by other peripherals? Restart the ESP32 after changing the pins. |
-| **Waiting for AT traffic** | Check the modem type, port and signal direction. This status appears after 15 seconds without an AT command. |
-| **AT traffic active**, but no SMS | Check the SMS destination and enabled message types on the controller. Check storage availability under **System**. |
+| **Waiting for AT traffic** | After startup, the ESP32 is waiting for the first AT command from the Comfort unit. |
+| **Modem timeout** | No AT traffic for three minutes. Check the modem type, port and signal direction. The next contact restores **Modem active**. |
+| **Modem active**, but no SMS | Check the SMS destination and enabled message types on the controller. Check storage availability under **System**. |
 | **Acknowledge on Comfort** is missing | Check whether the ESP32 has received an alarm SMS with a station name and valid destination in the current modem session. |
 | Messages appear locally but not on your phone | Check network connectivity, the ESP32 clock, Pushover credentials and the selected filter. |
 

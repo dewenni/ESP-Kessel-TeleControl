@@ -1,4 +1,5 @@
 #include <basics.h>
+#include <esp_timer.h>
 #include <WiFiMgn.h>
 #include <kessel.h>
 #include <pushover.h>
@@ -12,9 +13,8 @@ muTimer systemTimer;
 JsonDocument jsonDoc;
 char tmpMessage[64];
 
-void receivedTime(JsonObject entry, const KesselRecord &record, const char *field = "time") {
-  if (!record.receivedAt) return;
-  const time_t time = record.receivedAt;
+void receivedTime(JsonObject entry, time_t time, const char *field = "time") {
+  if (!time) return;
   tm local{};
   if (!localtime_r(&time, &local)) return;
   char value[24];
@@ -31,7 +31,20 @@ void updateKesselMessages() {
     const KesselSms sms(record->text);
     last["text"] = sms.summary(config.lang == 0);
     last["station"] = kesselUtf8(sms.station);
-    receivedTime(last, *record);
+    receivedTime(last, record->receivedAt);
+  }
+
+  const auto &data = kesselOperatingData();
+  if (data.sequence) {
+    JsonObject stats = doc["statistics"].to<JsonObject>();
+    stats["sequence"] = data.sequence;
+    receivedTime(stats, data.receivedAt);
+    stats["station"] = kesselUtf8(data.station);
+    stats["mains_hours"] = data.mainsHours;
+    stats["outage_hours"] = data.outageHours;
+    stats["backwater_hours"] = data.backwaterHours;
+    stats["backwater_count"] = data.backwaterCount;
+    stats["flap_count"] = data.flapCount;
   }
 
   doc["available"] = kesselStorageAvailable();
@@ -60,14 +73,14 @@ void updateKesselMessages() {
       entry["text"] = kesselUtf8(alarm.event.value());
       entry["state"] = alarm.state == KesselAlarmState::AwaitingClear ? "pending"
                        : alarm.state == KesselAlarmState::Cleared ? "cleared" : "unknown";
-      if (const auto *record = kesselRecord(alarm.sequence)) receivedTime(entry, *record);
-      if (const auto *record = kesselRecord(alarm.clearedSequence)) receivedTime(entry, *record, "clearedAt");
+      if (const auto *record = kesselRecord(alarm.sequence)) receivedTime(entry, record->receivedAt);
+      if (const auto *record = kesselRecord(alarm.clearedSequence)) receivedTime(entry, record->receivedAt, "clearedAt");
     }
   }
   if (!doc.overflowed()) webUI.wsUpdateWebJSON(doc);
 }
 
-void updateSystemInfoElements() {
+void updateSystemInfoElements(bool initial = false) {
   if (EspSysUtil::OTA::getInstance().isActive()) return;
 
   webUI.initJsonBuffer(jsonDoc);
@@ -172,13 +185,32 @@ void updateSystemInfoElements() {
   const auto &modem = kesselModem();
   const bool active = kesselUartActive();
   const bool german = config.lang == 0;
-  const char *status = active ? (german ? "Warte auf AT-Dialog" : "Waiting for AT traffic") : (german ? "Nicht eingerichtet" : "Not configured");
+  const uint32_t now = millis();
+  const char *status;
+  if (!active) status = german ? "Nicht eingerichtet" : "Not configured";
+  else if (modem.trafficTimedOut(now)) status = german ? "Modem-Timeout" : "Modem timeout";
+  else if (modem.hasTraffic()) status = german ? "Modem aktiv" : "Modem active";
+  else status = german ? "Warte auf AT-Dialog" : "Waiting for AT traffic";
+
   char age[24] = "—";
   if (active && modem.hasTraffic()) {
-    const auto seconds = (millis() - modem.lastTraffic()) / 1000;
+    const auto seconds = (now - modem.lastTraffic()) / 1000;
     snprintf(age, sizeof(age), "%lu s", static_cast<unsigned long>(seconds));
-    status = modem.trafficActive(millis()) ? (german ? "AT-Dialog aktiv" : "AT traffic active")
-                          : (german ? "Warte auf AT-Dialog" : "Waiting for AT traffic");
+  }
+  // Use the existing system tick. Send only changes and the initial value.
+  const auto &data = kesselOperatingData();
+  const uint32_t extra = data.extraTenths(esp_timer_get_time() / 1000000);
+  static uint32_t previousExtra = 0;
+  if (initial || extra != previousExtra) {
+    char estimate[24]{};
+    if (extra) {
+      snprintf(estimate, sizeof(estimate), "%.1f h", data.mainsHours + extra / 10.0);
+      if (german) {
+        if (char *point = strchr(estimate, '.')) *point = ',';
+      }
+    }
+    webUI.addJson(jsonDoc, "p01_mains_estimate", estimate);
+    previousExtra = extra;
   }
   webUI.addJson(jsonDoc, "p01_rs232_status", status);
   webUI.addJson(jsonDoc, "p09_rs232_status", status);
@@ -269,7 +301,7 @@ void webReadKesselHistory(uint32_t clientId, const char *value) {
     JsonObject entry = entries.add<JsonObject>();
     entry["sequence"] = record->sequence;
     entry["station"] = kesselUtf8(sms.station);
-    receivedTime(entry, *record);
+    receivedTime(entry, record->receivedAt);
     if (sms.incomplete) entry["incomplete"] = true;
     if (!sms.count) {
       if (sms.statistics()) entry["statistics"] = true;
@@ -294,7 +326,7 @@ void updateAllElements() {
   webUI.wsShowElementClass("setupModeBar", setupMode);
   webUI.wsShowElementClass("OPT_AUTH", setupMode || config.auth.enable);
   updateSystemInfoElementsStatic();
-  updateSystemInfoElements();
+  updateSystemInfoElements(true);
   updateKesselMessages();
 }
 

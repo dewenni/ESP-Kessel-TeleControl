@@ -38,6 +38,33 @@ void expect(std::initializer_list<std::string> expected) {
 }
 }
 
+static void testModemStatus() {
+  KesselModem modem(writeReply, changeBaud, storeSms);
+  const uint32_t start = UINT32_MAX - 90000;
+  modem.begin(start);
+  assert(!modem.hasTraffic() && !modem.trafficActive(start));
+  assert(!modem.trafficTimedOut(start + 179999));
+  assert(modem.trafficTimedOut(start + 180000));
+
+  // Poll just before millis() wraps. An invalid frame must not extend the timeout.
+  uint32_t now = start;
+  for (const char c : std::string("AT\r")) modem.receive(c, ++now);
+  modem.cyclic(now += 40);
+  expect({"\r\nOK\r\n"});
+  const auto contact = now;
+  now += 120000;
+  for (const char c : std::string("bad\r")) modem.receive(c, ++now);
+  modem.cyclic(now += 40);
+  assert(modem.lastTraffic() == contact);
+  assert(modem.trafficActive(contact + 179999));
+  assert(!modem.trafficActive(contact + 180000) && modem.trafficTimedOut(contact + 180000));
+  now = contact + 180000;
+  for (const char c : std::string("AT\r")) modem.receive(c, ++now);
+  modem.cyclic(now += 40);
+  expect({"\r\nOK\r\n"});
+  assert(modem.trafficActive(now) && !modem.trafficTimedOut(now));
+}
+
 static void testComfortTiming() {
   KesselModem modem(writeReply, changeBaud, storeSms);
   modem.begin(tick);
@@ -52,7 +79,7 @@ static void testComfortTiming() {
   modem.cyclic(++tick);
   expect({"\r\n+CPIN: READY\r\nOK\r\n"});
   modem.cyclic(tick += 61000);
-  assert(modem.baudrate() == 115200 && !modem.trafficActive(tick));
+  assert(modem.baudrate() == 115200 && modem.trafficActive(tick));
   receive("ATE0\rAT+CMGF=1\r");
   expect({"\r\nOK\r\n"});
   modem.cyclic(tick += 40);
@@ -280,8 +307,51 @@ static void testSmsEvents() {
   assert(history.total == 2 && history.entries[0].clearedSequence == 2 && history.entries[1].clearedSequence == 2);
 }
 
+static void testOperatingData() {
+  constexpr char report[] = "von: RUECKSTAU Netz 00010.4h Netzausf. 00186.8h R.stau 0000.0h R.Stau 0000x Klappe 0008x";
+  KesselOperatingData data;
+  assert(!data.sequence && !data.extraTenths(1000));
+  data.add(report, 13, 1000, 100);
+  data.add("von: RUECKSTAU E:010(Logbuch gelesen)E:010(Logbuch gelesen)", 14, 1051, 151);
+  data.add("von: RUECKSTAU Netz 00012.0h Netzausf. 00186.8h", 15, 1100, 200);
+  assert(data.sequence == 13 && data.receivedAt == 1000 && std::string(data.station) == "RUECKSTAU");
+  assert(data.mainsHours == 10.4 && data.outageHours == 186.8 && data.backwaterHours == 0);
+  assert(data.backwaterCount == 0 && data.flapCount == 8);
+  assert(data.extraTenths(459) == 0 && data.extraTenths(460) == 1);
+
+  data.add("von: RUECKSTAU E:019(A)E:042(B)E:019(A)", 16, 1600, 700);
+  assert(data.extraTenths(4300) == 1);
+  data.add("von: RUECKSTAU E:042(B)E:042(B)", 17, 5200, 4300);
+  assert(data.extraTenths(4419) == 1 && data.extraTenths(4420) == 2);
+  assert(data.mainsHours == 10.4 && data.outageHours == 186.8);
+
+  data.add(report, 18, 5400, 4500);
+  assert(data.sequence == 18 && data.extraTenths(4500) == 0 && data.extraTenths(8100) == 10);
+  data.stopEstimate();
+  assert(data.sequence == 18 && !data.extraTenths(8200));
+  data.add(report, 19, 0, 8300);
+  assert(data.sequence == 19 && !data.receivedAt && !data.extraTenths(9000));
+  data.add(report, 20, 9800); // Restored after restarting the ESP.
+  assert(data.sequence == 20 && !data.extraTenths(9900));
+  data.add("von: RUECKSTAU E:019(A)", 21, 10000, 100);
+  data.add(report, 22, 10100, 200);
+  assert(!data.extraTenths(1000));
+  data.add("von: RUECKSTAU E:042(B)", 23, 10900, 1000);
+  assert(data.extraTenths(1360) == 1);
+  data.add("von: Other E:010(X)", 24, 11400, 1500);
+  assert(!data.sequence && !data.extraTenths(3000));
+  data.add(report, 25, 11500, 1600);
+  data.add("von: RUECKSTAU E:042(B)", 26, 12000, 2100);
+  assert(!data.extraTenths(4000)); // Unknown outage duration.
+  data.add("von: RUECKSTAU Netz 00012.7h Netzausf. 00190.0h R.stau 0000.1h R.Stau 0001x Klappe 0010x", 27, 14000, 4100);
+  assert(data.sequence == 27 && data.mainsHours == 12.7 && data.backwaterCount == 1 && data.flapCount == 10);
+  assert(data.extraTenths(4460) == 1);
+}
+
 int main() {
+  testOperatingData();
   testSmsEvents();
+  testModemStatus();
   testComfortTiming();
   testModemTrace();
   testComfortAck();
@@ -318,6 +388,7 @@ int main() {
 
   tick += 75000;
   modem.cyclic(tick);
+  assert(modem.trafficActive(tick)); // Baud probing is independent of the displayed timeout.
   expect({"9600"});
   feed(modem, "AT\rAT+IPR=0\r");
   expect({"\r\nOK\r\n", "\r\nOK\r\n", "115200"});

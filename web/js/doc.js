@@ -67,17 +67,42 @@ window.addEventListener("webui:message", ({ detail }) => {
   document.getElementById("p01_kessel_station").textContent = last?.station || "";
   document.getElementById("p01_kessel_received").textContent = last?.time || "";
   const sms = document.getElementById("p01_kessel_sms");
-  if (last) {
+  if (last && last.sequence === detail.statistics?.sequence) {
+    setAlarmLabel(sms, "kessel_statistics");
+  } else if (last) {
     sms.removeAttribute("data-i18n");
     sms.textContent = last.text;
   } else {
     setAlarmLabel(sms, detail.available ? "kessel_no_sms" : "kessel_history_unavailable");
   }
 
+  renderOperatingData(detail.statistics);
   renderComfortAck(detail);
   dashboardMessages = detail;
   renderDashboardAlarms();
 });
+
+function renderOperatingData(data) {
+  document.getElementById("p01_report").hidden = !data;
+  document.getElementById("p01_counters").hidden = !data;
+  if (!data) return;
+  document.getElementById("p01_report_station").textContent = data.station;
+  const time = document.getElementById("p01_report_time");
+  if (data.time) {
+    time.removeAttribute("data-i18n");
+    time.textContent = data.time;
+  } else {
+    setAlarmLabel(time, "kessel_unknown_date");
+  }
+  document.getElementById("p01_report_id").textContent = "#" + String(data.sequence).padStart(4, "0");
+  const german = document.documentElement.lang === "de";
+  for (const key of ["mains_hours", "outage_hours", "backwater_hours"]) {
+    const value = data[key].toFixed(1);
+    document.getElementById("p01_" + key).textContent = (german ? value.replace(".", ",") : value) + " h";
+  }
+  document.getElementById("p01_backwater_count").textContent = data.backwater_count;
+  document.getElementById("p01_flap_count").textContent = data.flap_count;
+}
 
 function setAlarmLabel(element, key) {
   element.dataset.i18n = key;

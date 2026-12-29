@@ -156,7 +156,7 @@
 #tab8 { max-width: 76rem; }
 #p01_kessel_station:not(:empty)::before, #p01_comfort_station:not(:empty)::before { content: " · "; }
 #tab1 { font-variant-numeric: tabular-nums; }
-#tab1 :is(.alarm-strip, .alarm-list, .alarm-latest) {
+#tab1 :is(.alarm-strip, .alarm-list, .alarm-latest, .operating-card) {
   border: 1px solid var(--ui-border);
   border-radius: 0.8rem;
   background: var(--ui-surface);
@@ -165,12 +165,12 @@
 #tab1 svg { flex: none; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .alarm-strip {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1.1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  margin-bottom: 14px;
   align-items: center;
   padding: 21px 23px;
   gap: 20px;
 }
-.alarm-strip:has(#p01_comfort_ack[hidden]) { grid-template-columns: 1fr 1.7fr 1.1fr; }
 .alarm-metric { min-width: 0; overflow-wrap: anywhere; }
 .alarm-metric + .alarm-metric { padding-left: 20px; border-left: 1px solid var(--ui-border); }
 .alarm-metric strong { display: block; font-size: 15px; font-weight: 550; line-height: 1.4; }
@@ -190,7 +190,7 @@
   background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18 M6 6a9 9 0 0 0-1 4c0 3-1 5-2 7h14 M10 3a7 7 0 0 1 9 7l1 4 M10 20q2 3 4 0'/%3E%3C/svg%3E") center/contain no-repeat;
 }
-#p01_comfort_ack:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 15px; }
+#p01_comfort_ack:not([hidden]) { grid-column: 3; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 15px; }
 #p01_comfort_error, #p01_ack_failed { font-size: 14px; margin: 12px 0; }
 .alarm-heading, .alarm-filters, .alarm-filters button { display: flex; align-items: center; }
 .alarm-heading { justify-content: space-between; gap: 12px; margin: 26px 0 14px; }
@@ -241,13 +241,51 @@
 .alarm-done { text-align: end; color: var(--ui-connected); font-size: 13px; }
 .alarm-local::before, .alarm-done::before, .alarm-clearance.cleared::before { content: ""; display: inline-block; width: 10px; height: 6px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); margin: 0 9px 3px 1px; }
 .alarm-clearance.cleared::before { color: var(--ui-connected); }
+#p01_operating .alarm-heading { margin-top: 0; flex-wrap: wrap; gap: 6px 16px; }
+#p01_operating small { color: var(--ui-muted); overflow-wrap: anywhere; font-size: 13px; }
+.operating-card { padding: 18px 22px; }
+.operating-modem { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
+.operating-modem strong { font-size: 15px; font-weight: 550; }
+.operating-modem small:last-child { margin-left: auto; }
+.operating-values { margin: 0; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.operating-values:not([hidden]) { display: grid; }
+.operating-values:not([hidden]) + .operating-modem { border-top: 1px solid var(--ui-border); margin-top: 16px; padding-top: 14px; }
+@container (min-width: 981px) {
+  .operating-card:has(.operating-values:not([hidden])) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(165px, 1fr); gap: 20px; }
+  .operating-values:not([hidden]) + .operating-modem {
+    flex-direction: column;
+    align-items: start;
+    gap: 4px;
+    margin: 0;
+    padding: 0 0 0 20px;
+    border-top: 0;
+    border-left: 1px solid var(--ui-border);
+  }
+  .operating-modem small:last-child { margin-left: 0; }
+}
+@container (max-width: 520px) {
+  .operating-modem small:first-child { flex-basis: 100%; }
+  .operating-modem strong { font-size: 14px; }
+}
+.operating-values > div { min-width: 0; overflow-wrap: anywhere; }
+.operating-values dt { color: var(--ui-muted); font-size: 13px; font-weight: 400; }
+.operating-values dd { margin: 4px 0 0; font-size: 20px; font-weight: 550; line-height: 1.3; }
+.operating-values .operating-estimate { color: var(--ui-muted); font-size: 13px; font-weight: 400; }
+.operating-estimate:has(#p01_mains_estimate:empty) { display: none; }
+@container (max-width: 820px) {
+  .operating-card { padding: 16px; }
+  .operating-values { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .operating-values > div:first-child { grid-column: 1 / -1; }
+  .operating-values .operating-estimate { display: inline-block; margin-left: 10px; }
+  #p01_mains_hours { display: inline-block; }
+}
 #tab1 .alarm-latest { display: flex; align-items: center; gap: 13px; padding: 17px 22px; margin-top: 18px; font-size: 13px; color: var(--ui-muted); background: transparent; }
 .alarm-latest .kessel-sms { flex: 1; min-width: 0; color: var(--ui-text); font-weight: 500; }
 .alarm-latest time { font-size: 12px; }
 .alarm-nav-label { position: relative; display: inline-block; }
 .has-active-alarm .alarm-nav-label::after { content: ""; position: absolute; left: calc(100% + 7px); top: 0.15em; width: 8px; height: 8px; border-radius: 50%; background: #e34d59; }
 @container (max-width: 980px) {
-  .alarm-strip, .alarm-strip:has(#p01_comfort_ack[hidden]) { padding: 17px; gap: 14px; grid-template-columns: 1fr 1.5fr 1fr; }
+  .alarm-strip { padding: 17px; gap: 14px; }
   .alarm-metric + .alarm-metric { padding-left: 14px; }
   #tab1 #p01_comfort_ack { grid-column: 1 / -1; width: 100%; }
   .alarm-totals { gap: 9px; }
@@ -263,7 +301,7 @@
   #tab1 .alarm-description { gap: 8px; }
 }
 @container (max-width: 710px) {
-  .alarm-strip, .alarm-strip:has(#p01_comfort_ack[hidden]) { grid-template-columns: 1fr 1fr; padding: 15px; gap: 14px 10px; }
+  .alarm-strip { grid-template-columns: minmax(0, 1fr); padding: 15px; gap: 14px; }
   #p01_comfort { grid-row: 2; grid-column: 1/-1; border: 0; border-top: 1px solid var(--ui-border); padding: 12px 0 0; }
   .alarm-metric strong { font-size: 14px; }
   .alarm-totals strong { font-size: 13px; }
@@ -291,8 +329,7 @@
   .alarm-code { padding: 3px 6px; }
 }
 @container (max-width: 370px) {
-  .alarm-strip, .alarm-strip:has(#p01_comfort_ack[hidden]) { padding: 13px 10px; gap: 12px 7px; }
-  .alarm-metric + .alarm-metric { padding-left: 9px; }
+  .alarm-strip { padding: 13px 10px; gap: 12px; }
   .alarm-totals { gap: 5px; }
   #p01_alarm_total { font-size: 25px; }
   .alarm-metric small { font-size: 11.5px; }

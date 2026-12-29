@@ -24,8 +24,9 @@ function initInformationPages() {
       const type = cell.dataset.infoState;
       const connected = /^(verbunden|connected)$/.test(value);
       if (type === 'modem') {
-        updateAlarmDays();
-        cell.classList.toggle('is-connected', /^(at-dialog aktiv|at traffic active)$/.test(value));
+        if (cell.id === 'p01_rs232_status') updateAlarmDays();
+        cell.classList.toggle('is-connected', /^(modem aktiv|modem active)$/.test(value));
+        cell.classList.toggle('is-error', /^modem[- ]timeout$/.test(value));
         return;
       }
       const disabled = (enabled && !enabled.checked) || (disabledSource && /^(inaktiv|inactive)$/.test(disabledSource.textContent.trim().toLowerCase()));

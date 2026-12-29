@@ -17,6 +17,7 @@ struct KesselRecord {
 void kesselSetup();
 void kesselCyclic();
 const KesselModem &kesselModem();
+const KesselOperatingData &kesselOperatingData();
 bool kesselUartActive();
 bool kesselStorageAvailable();
 uint32_t kesselRxBytes();

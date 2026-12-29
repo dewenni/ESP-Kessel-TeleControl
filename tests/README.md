@@ -11,6 +11,10 @@ c++ -std=c++17 -Itests/host -Iinclude -I.pio/libdeps/esp32/ArduinoJson/src \
 
 The first test exercises the modem protocol (including reply timing, baud rate recovery and the Comfort’s `AT^SPIC` query after `AT+CPIN?`), alarm history and debug trace. It checks that failed writes are reported and that the trace omits PINs, phone numbers and SMS content, including the acknowledgment reply. The second runs the MQTT publishing code with an in-memory message capture, a simulated clock and a 24-slot SMS store. It checks discovery, identity, birth and reconnect, per-code events, local acknowledgements, station-specific reports, unknown states and removal. The SMS cases cover repeated logbook entries, flap events, German GSM characters, partial input and the five Comfort counters. They also check that grouping preserves acknowledgement positions and the order of alarm and clearance transitions. The MQTT capture verifies the raw SMS, grouped events, identical reception times across separate SMS messages and numeric statistics.
 
+The modem and MQTT tests check that one-minute polls keep the RS232 sensor on, three minutes of silence trigger a timeout and the next AT command restores the connection. The protocol test also covers clock wraparound and invalid input.
+
+The protocol test replays the dashboard counters with simulated uptime. It covers the six-minute steps, power loss and restoration, reports during an outage, a missing clock, an interrupted session, restart and station changes. It does not check the controller's transmission schedule.
+
 The protocol test also checks Pushover event lines, deduplication and the German and English statistics formats. It does not exercise the HTTP client, title or timestamp. Neither test connects to a controller, a broker, Home Assistant or Pushover.
 
 ## Comfort bench comparison

@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <config.h>
 #include <driver/uart.h>
+#include <esp_timer.h>
 #include <kessel.h>
 #include <nvs.h>
 
@@ -13,6 +14,7 @@ bool storageOpen = false;
 bool uartActive = false;
 QueueHandle_t uartEvents;
 KesselRecord records[KESSEL_RECORD_LIMIT]{};
+KesselOperatingData operatingData;
 uint32_t lastSequence = 0;
 uint32_t ackRevision = 0;
 uint32_t rxBytes = 0, txBytes = 0, lostDeliveries = 0;
@@ -51,6 +53,7 @@ bool storeSms(const char *text) {
   }
   records[index] = record;
   lastSequence = record.sequence;
+  operatingData.add(text, lastSequence, record.receivedAt, esp_timer_get_time() / 1000000);
   return true;
 }
 
@@ -98,6 +101,12 @@ void kesselSetup() {
       }
       records[i] = record;
       if (record.sequence > lastSequence) lastSequence = record.sequence;
+    }
+    const uint32_t count = lastSequence < KESSEL_RECORD_LIMIT ? lastSequence : KESSEL_RECORD_LIMIT;
+    for (uint32_t remaining = count; remaining; --remaining) {
+      if (const auto *record = kesselRecord(lastSequence - remaining + 1)) {
+        operatingData.add(record->text, record->sequence, record->receivedAt);
+      }
     }
   } else {
     ESP_LOGE(tag, "Cannot open persistent SMS storage");
@@ -153,7 +162,9 @@ void kesselCyclic() {
   }
   for (int i = 0; i < count; ++i) modem.receive(bytes[i], millis());
   const uint32_t previousBaud = modem.baudrate();
-  modem.cyclic(millis());
+  const uint32_t now = millis();
+  modem.cyclic(now);
+  if (modem.trafficTimedOut(now)) operatingData.stopEstimate();
   if (!probing && previousBaud != modem.baudrate()) {
     probing = true;
     ESP_LOGD(tag, "Idle probe: alternating %lu / %lu baud", static_cast<unsigned long>(previousBaud),
@@ -162,6 +173,7 @@ void kesselCyclic() {
 }
 
 const KesselModem &kesselModem() { return modem; }
+const KesselOperatingData &kesselOperatingData() { return operatingData; }
 bool kesselUartActive() { return uartActive; }
 bool kesselStorageAvailable() { return storageOpen; }
 uint32_t kesselRxBytes() { return rxBytes; }

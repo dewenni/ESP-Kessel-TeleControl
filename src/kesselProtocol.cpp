@@ -1,6 +1,7 @@
 #include <kesselProtocol.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <cstdio>
 #include <ctime>
@@ -9,9 +10,10 @@ namespace {
 constexpr char ok[] = "\r\nOK\r\n";
 constexpr char error[] = "\r\nERROR\r\n";
 constexpr char smsError[] = "\r\n+CMS ERROR: 500\r\n";
-constexpr uint32_t recentTraffic = 15000;
-// The Comfort can pause for a full minute between polls at 115200 baud.
-constexpr uint32_t sessionIdle = 75000;
+// Allow missed one-minute polls without changing the UART's baud probing.
+constexpr uint32_t modemTimeout = 180000;
+constexpr uint32_t initialProbeDelay = 15000;
+constexpr uint32_t sessionProbeDelay = 75000;
 constexpr uint32_t commandDelay = 40;
 constexpr uint32_t probeInterval = 2000;
 constexpr uint32_t commandTimeout = 1000;
@@ -41,11 +43,16 @@ const char *comfortAckName(ComfortAck state) {
 }
 
 bool KesselModem::trafficActive(uint32_t now) const {
-  return heardCommand && now - lastCommand < recentTraffic;
+  return heardCommand && !trafficTimedOut(now);
+}
+
+bool KesselModem::trafficTimedOut(uint32_t now) const {
+  return now - lastCommand >= modemTimeout;
 }
 
 void KesselModem::begin(uint32_t now, Trace callback) {
   trace = callback;
+  heardCommand = false;
   lastCommand = lastSwitch = now;
   resetAck();
 }
@@ -314,7 +321,7 @@ void KesselModem::cyclic(uint32_t now) {
     if (trace) trace(baud, sms ? "SMS timeout" : "AT timeout", used, result);
     discardFrame();
   }
-  const uint32_t idleBeforeProbe = heardCommand && baud == 115200 ? sessionIdle : recentTraffic;
+  const uint32_t idleBeforeProbe = heardCommand && baud == 115200 ? sessionProbeDelay : initialProbeDelay;
   if (!sms && now - lastCommand >= idleBeforeProbe && now - lastSwitch >= probeInterval) {
     const uint32_t nextBaud = baud == 9600 ? 115200 : 9600;
     lastSwitch = now;
@@ -379,6 +386,55 @@ bool readCounters(std::string_view rest, std::string_view (&values)[5]) {
   return false;
 }
 } // namespace
+
+void KesselOperatingData::add(const char *text, uint32_t id, uint32_t timestamp, uint32_t uptime) {
+  const auto name = kesselStationName(text);
+  if (name.empty() || name.size() >= sizeof(station)) {
+    stopEstimate();
+    return;
+  }
+  if (name != station) {
+    *this = {};
+    name.copy(station, name.size());
+  }
+
+  const auto body = trim(name.data() + name.size());
+  if (body.substr(0, 5) == "Netz ") {
+    std::string_view counters[5];
+    if (!readCounters(body, counters)) return;
+    sequence = id;
+    receivedAt = timestamp;
+    mainsHours = atof(counters[0].data());
+    outageHours = atof(counters[1].data());
+    backwaterHours = atof(counters[2].data());
+    backwaterCount = strtoul(counters[3].data(), nullptr, 10);
+    flapCount = strtoul(counters[4].data(), nullptr, 10);
+    elapsed = 0;
+    // Records restored from flash have no continuous uptime reference.
+    since = timestamp ? uptime : 0;
+    return;
+  }
+
+  // Read in wire order, including repeated transitions in the same SMS.
+  const char *cursor = name.data() + name.size();
+  KesselEvent event;
+  while (nextKesselEvent(cursor, event)) {
+    const std::string_view code(event.id);
+    if (code == "019" && power != Power::Outage) {
+      if (since) elapsed += uptime - since;
+      power = Power::Outage;
+    } else if (code == "042" && power != Power::Restored) {
+      // Without a matching loss the duration of the gap is unknown.
+      since = power == Power::Outage && since ? uptime : 0;
+      power = Power::Restored;
+    }
+  }
+}
+
+uint32_t KesselOperatingData::extraTenths(uint32_t uptime) const {
+  if (!since || uptime < since) return 0;
+  return (elapsed + (power == Power::Outage ? 0 : uptime - since)) / 360;
+}
 
 std::string_view kesselStationName(const char *sms) {
   if (strncmp(sms, "von:", 4) != 0) return {};

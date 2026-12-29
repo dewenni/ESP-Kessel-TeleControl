@@ -107,9 +107,25 @@ int main() {
   for (const auto byte : std::string("AT\r")) modem.receive(byte, ++tick);
   cycle();
   assert(parse(messages.at(state))["rs232"] == "ON");
-  tick += 15000;
+  // cycle() advances by 1.1 s. Minute polls must never cause a spurious OFF.
+  const auto firstContact = tick;
+  const auto afterConnect = sent;
+  for (int i = 0; i < 3; ++i) {
+    tick += 58000;
+    cycle();
+    for (const auto byte : std::string("AT\r")) modem.receive(byte, ++tick);
+    cycle();
+  }
+  assert(tick - firstContact > 180000 && sent == afterConnect);
+  tick += 177000;
+  cycle();
+  assert(parse(messages.at(state))["rs232"] == "ON");
+  tick += 1000;
   cycle();
   assert(parse(messages.at(state))["rs232"] == "OFF");
+  for (const auto byte : std::string("AT\r")) modem.receive(byte, ++tick);
+  cycle();
+  assert(parse(messages.at(state))["rs232"] == "ON");
 
   const auto before = sent;
   mqttCustomMessage("other/status", "online", 6);

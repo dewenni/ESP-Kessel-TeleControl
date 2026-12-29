@@ -126,7 +126,7 @@ Die WebUI ist in der Firmware enthalten. Du brauchst dafür keinen separaten Dat
 
 Öffne am Schaltgerät **Einstellungen → Kommunikation** mit dem Zugangscode `1000`. Vergib einen eindeutigen Stationsnamen und trage unter **Eigene Nummer** eine Rufnummer mit Landesvorwahl ein. Wähle **GSM-Modem**, hinterlege unter **SMS-Ziel 1** eine Zielnummer und aktiviere die gewünschten Meldungsarten.
 
-Die Nummern gehören zum [Modemdialog der Comfort](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=2). Der ESP32 versendet keine Mobilfunk-SMS. Sobald die Comfort AT-Befehle sendet, zeigt das Dashboard **AT-Dialog aktiv**. Die Verbindung startet mit 9600 Baud und wechselt automatisch auf 115200 Baud.
+Die Nummern gehören zum [Modemdialog der Comfort](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=2). Der ESP32 versendet keine Mobilfunk-SMS. Sobald die Comfort AT-Befehle sendet, zeigt das Dashboard **Modem aktiv**. Die Verbindung startet mit 9600 Baud und wechselt automatisch auf 115200 Baud.
 
 ## WebUI
 
@@ -134,11 +134,15 @@ Die WebUI ist auf Deutsch und Englisch verfügbar. Die Sprache wählst du unter 
 
 ### Dashboard
 
-Der **Alarmverlauf** öffnet sich mit dem Filter **Unquittiert**. Über **Quittiert** und **Alle** kannst du die Ansicht wechseln.
+Oben im Dashboard stehen der Modemstatus und die Betriebswerte. Unter **Alarme** ist zunächst **Unquittiert** ausgewählt. Über **Quittiert** und **Alle** kannst du die Ansicht wechseln.
 
 Die Zähler berücksichtigen alle Alarmereignisse der letzten **24 gespeicherten SMS**. Eine SMS kann mehrere Ereignisse enthalten. Pro Status siehst du die fünf neuesten Alarme, gruppiert nach dem lokalen Datum des ESP32. Sobald du einen Alarm lokal bestätigst, rückt der nächste ältere nach.
 
 Den **Anlagennamen** im Dashboard kannst du unter **Einstellungen → Gerät** ändern. Der Stationsname in den SMS bleibt erhalten. Der ESP32 verwendet ihn zur Zuordnung von Entwarnungen.
+
+Die **Betriebswerte** zeigen die letzte vollständige Statistik der Station mit Empfangszeit und SMS-ID. Das Intervall für Status-SMS wählst du bei der FKA Comfort unter **Einstellungen → Kommunikation → [3.9.10](https://assets.kessel.de/man/orig/016-004_1382.pdf#page=13)**. Mit der Testnachricht kannst du die Werte auch manuell anfordern.
+
+Beim **Netzbetrieb** erscheint nach sechs Minuten ein Schätzwert in Schritten von 0,1 h. Der ESP32 zählt ab Empfang der Statistik und pausiert zwischen Netzausfall (`019`) und Netzwiederkehr (`042`). Die Empfangszeiten können von den Ereigniszeiten abweichen. Eine neue Statistik ersetzt die Schätzung. Nach einem Neustart, einem Modem-Timeout oder bei fehlender Empfangszeit bleibt nur der gemeldete Stand sichtbar. Nach dem Start kann der ESP32 ihn aus den letzten 24 SMS wiederherstellen.
 
 ### Meldungen, System und Logbuch
 
@@ -246,7 +250,7 @@ Bei unbekannten Codes steht `unknown` am Ereignis, bei unvollständigen Daten `i
 
 **Beispiel für eine Automation**
 
-Bei einem Wechsel von „Rückstau gemeldet“ auf „Ein“ kannst du eine Warnung senden. Eine lokale Quittierung ändert diesen Sensor nicht. Ist der ESP erreichbar, aber der AT-Dialog längere Zeit inaktiv, lohnt sich eine separate Warnung zur seriellen Verbindung. Der AT-Dialog gilt nach 15 Sekunden ohne Befehl als inaktiv.
+Bei einem Wechsel von „Rückstau gemeldet“ auf „Ein“ kannst du eine Warnung senden. Eine lokale Quittierung ändert diesen Sensor nicht. Ist der ESP erreichbar, aber der AT-Dialog längere Zeit inaktiv, lohnt sich eine separate Warnung zur seriellen Verbindung. Der Sensor „AT-Dialog aktiv“ schaltet nach drei Minuten ohne AT-Kontakt auf „Aus“ und beim nächsten Kontakt wieder auf „Ein“.
 
 Der Broker speichert den Zustand unter `<Basistopic>/ha/state` und die Erreichbarkeit unter `<Basistopic>/status`. Die Ereignisse unter `<Basistopic>/ha/event` sind nur live verfügbar. Über `sequence` und `index` lässt sich ein Code seiner SMS zuordnen. Nachgelieferte SMS auf `<Basistopic>/sms` lösen keine neuen Live-Ereignisse aus. Für eine Warnung nach einem Ausfall deshalb auch den Alarmzähler prüfen.
 
@@ -287,8 +291,9 @@ Bei älteren Konfigurationen ohne `kessel.name` übernimmt die Firmware die neue
 | Beobachtung | Was du prüfen kannst |
 | --- | --- |
 | **Nicht eingerichtet** | Sind RX und TX gültig, unterschiedlich und frei? Starte den ESP32 nach einer Änderung der Pins neu. |
-| **Warte auf AT-Dialog** | Prüfe Modemtyp, Anschluss und Signalrichtung. Die Anzeige wechselt nach 15 Sekunden ohne AT-Befehl in diesen Zustand. |
-| **AT-Dialog aktiv**, aber keine SMS | Prüfe SMS-Ziel und Meldungsarten an der Comfort. Unter **System** siehst du, ob der Meldungsspeicher verfügbar ist. |
+| **Warte auf AT-Dialog** | Der ESP32 wartet nach dem Start auf den ersten AT-Befehl der Comfort. |
+| **Modem-Timeout** | Seit drei Minuten gab es keinen AT-Kontakt. Prüfe Modemtyp, Anschluss und Signalrichtung. Beim nächsten Kontakt wechselt die Anzeige wieder auf **Modem aktiv**. |
+| **Modem aktiv**, aber keine SMS | Prüfe SMS-Ziel und Meldungsarten an der Comfort. Unter **System** siehst du, ob der Meldungsspeicher verfügbar ist. |
 | **An der Comfort quittieren** fehlt | Prüfe, ob in der aktuellen Modemsitzung eine Alarm-SMS mit Stationsname und gültigem Ziel eingegangen ist. |
 | Meldungen erscheinen lokal, aber nicht auf dem Smartphone | Prüfe Netzwerk, Uhrzeit, Pushover-Zugangsdaten und Filter. |
 

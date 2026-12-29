@@ -25,6 +25,7 @@ public:
   bool canRequestAck() const;
   bool hasTraffic() const { return heardCommand; }
   bool trafficActive(uint32_t now) const;
+  bool trafficTimedOut(uint32_t now) const;
   uint32_t lastTraffic() const { return lastCommand; }
   uint32_t baudrate() const { return baud; }
   uint32_t errors() const { return errorCount; }
@@ -99,6 +100,24 @@ struct KesselSms {
   std::string_view counters[5]{};
   bool statistics() const { return !counters[4].empty(); }
 };
+
+// Keep the reported counters separate from elapsed mains time on this boot.
+struct KesselOperatingData {
+  uint32_t sequence = 0, receivedAt = 0;
+  char station[65]{};
+  double mainsHours = 0, outageHours = 0, backwaterHours = 0;
+  uint32_t backwaterCount = 0, flapCount = 0;
+
+  void add(const char *text, uint32_t id, uint32_t timestamp, uint32_t uptime = 0);
+  void stopEstimate() { since = 0; }
+  uint32_t extraTenths(uint32_t uptime) const;
+
+private:
+  enum class Power { Unknown, Outage, Restored };
+  Power power = Power::Unknown;
+  uint32_t since = 0, elapsed = 0;
+};
+
 std::string_view kesselClearedAlarm(std::string_view id);
 bool kesselHasAlarm(const char *sms);
 

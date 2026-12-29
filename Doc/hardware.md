@@ -69,6 +69,6 @@ The C3 UART example leaves exactly six available GPIOs. One possible assignment 
 1. Check the orientation, both ground connections and the supply. Look for solder bridges between adjacent pads.
 2. Have the controller put back into service according to its manual. Follow the [ESP32 setup instructions](../README.md#getting-started).
 3. Under **Settings → Device → GPIO-Settings**, enter the RX and TX pins. Save and restart the ESP32.
-4. Configure the [GSM modem and SMS destination](../README.md#configure-the-comfort-controller) on the controller. The dashboard shows **AT traffic active** when commands arrive. Check **System** for the switch from 9600 to 115200 baud and for serial errors.
+4. Configure the [GSM modem and SMS destination](../README.md#configure-the-comfort-controller) on the controller. The dashboard shows **Modem active** when commands arrive. Check **System** for the switch from 9600 to 115200 baud and for serial errors.
 
-**AT traffic active** indicates recent incoming AT commands. To verify the return path, check for a completed exchange and successful message submission by the controller. The example pin assignments have yet to be verified on physical hardware.
+**Modem active** means the ESP32 received AT commands within the last three minutes. To verify the return path, check for a completed exchange and successful message submission by the controller. The example pin assignments have yet to be verified on physical hardware.
