@@ -1,5 +1,7 @@
 #include <basics.h>
 #include <esp_timer.h>
+#include <atomic>
+#include <github.h>
 #include <WiFiMgn.h>
 #include <kessel.h>
 #include <pushover.h>
@@ -9,6 +11,54 @@
 
 namespace {
 constexpr uint32_t historyBatchSize = 4;
+enum class GitCheck { Idle, Checking, Success, Error };
+std::atomic<GitCheck> gitCheck{GitCheck::Idle};
+GithubReleaseInfo ghReleaseInfo;
+bool gitReleaseReady = false;
+bool gitUpdateDone = false;
+
+void checkGitHubTask(void *) {
+  // Keep the modem loop and watchdog running during the HTTPS lookup.
+  gitCheck.store(ghGetLatestRelease(ghReleaseInfo) ? GitCheck::Success : GitCheck::Error);
+  vTaskDelete(nullptr);
+}
+
+void processGitHubVersion() {
+  const auto status = gitCheck.load();
+  if (status == GitCheck::Idle || status == GitCheck::Checking) return;
+  gitCheck.store(GitCheck::Idle);
+  if (status == GitCheck::Error) {
+    webUI.wsUpdateWebText("p00_dialog_git_version", "—", false);
+    webUI.wsUpdateWebText("p11_git_state", "error", false);
+    return;
+  }
+  webUI.wsUpdateWebText("p00_dialog_git_version", ghReleaseInfo.tag, false);
+  webUI.wsUpdateWebHref("p00_dialog_git_version", ghReleaseInfo.url);
+  const bool different = strcmp(ghReleaseInfo.tag, VERSION) != 0;
+  gitReleaseReady = different && ghReleaseInfo.assetId > 0;
+  webUI.wsUpdateWebText("p11_git_state", !different ? "current" : gitReleaseReady ? "ready" : "noasset", false);
+}
+
+void otaProgressCallback(int progress) {
+  static muTimer progressTimer;
+  kesselCyclic();
+  if (progressTimer.cycleTrigger(1000)) {
+    webUI.wsSendHeartbeat();
+    webUI.wsUpdateWebText("p11_git_progress", static_cast<long>(progress), false);
+  }
+}
+
+const char *gitUpdateError(int code) {
+  switch (code) {
+    case OTA_NULL_URL: return "Missing firmware";
+    case OTA_CONNECT_ERROR: return "Connection error";
+    case OTA_BEGIN_ERROR: return "Begin error";
+    case OTA_WRITE_ERROR: return "Write error";
+    case OTA_END_ERROR: return "End error";
+    default: return "Unknown error";
+  }
+}
+
 muTimer systemTimer;
 JsonDocument jsonDoc;
 char tmpMessage[64];
@@ -259,6 +309,53 @@ void updateSystemInfoElementsStatic() {
 
 } // namespace
 
+void requestGitHubVersion() {
+  if (gitUpdateDone || gitCheck.load() != GitCheck::Idle) return;
+  gitReleaseReady = false;
+  if (EspSysUtil::OTA::getInstance().isActive()) {
+    webUI.wsUpdateWebText("p11_git_state", "failed", false);
+    return;
+  }
+  webUI.wsUpdateWebText("p11_git_state", "checking", false);
+  gitCheck.store(GitCheck::Checking);
+  if (xTaskCreate(checkGitHubTask, "github-check", 8192, nullptr, 1, nullptr) != pdPASS) {
+    gitCheck.store(GitCheck::Error);
+  }
+}
+
+void requestGitHubUpdate(const char *version) {
+  auto &ota = EspSysUtil::OTA::getInstance();
+  auto &wdt = EspSysUtil::Wdt::getInstance();
+  if (gitUpdateDone || gitCheck.load() != GitCheck::Idle) return;
+  // Another browser may have started a local upload or checked a different release.
+  if (ota.isActive() || !gitReleaseReady || strcmp(version, ghReleaseInfo.tag)) {
+    webUI.wsUpdateWebText("p11_git_state", "failed", false);
+    return;
+  }
+  gitReleaseReady = false;
+  webUI.wsUpdateWebText("p11_git_progress", 0L, false);
+  webUI.wsUpdateWebText("p11_git_state", "updating", false);
+  ota.setActive(true);
+  const bool watchdogActive = wdt.isActive();
+  if (watchdogActive) wdt.disable();
+  const int result = ghStartOtaUpdate(ghReleaseInfo, otaProgressCallback);
+  ota.setActive(false);
+  if (watchdogActive) wdt.enable();
+  gitUpdateDone = result == OTA_SUCCESS;
+  if (gitUpdateDone) {
+    webUI.wsUpdateWebText("p11_git_progress", 100L, false);
+    webUI.wsUpdateWebText("p11_git_state", "done", false);
+    webUI.wsUpdateWebDialog("ota_update_done_dialog", "open");
+    ESP_LOGI("WEB", "GitHub OTA update successful");
+  } else {
+    const char *error = gitUpdateError(result);
+    webUI.wsUpdateWebText("p00_ota_upd_err", error, false);
+    webUI.wsUpdateWebText("p11_git_state", "failed", false);
+    webUI.wsUpdateWebDialog("ota_update_failed_dialog", "open");
+    ESP_LOGE("WEB", "GitHub OTA update failed: %s", error);
+  }
+}
+
 void webRequestComfortAck(uint32_t clientId, const char *value) {
   JsonDocument request;
   if (setupMode || EspSysUtil::OTA::getInstance().isActive() || deserializeJson(request, value) ||
@@ -347,12 +444,20 @@ void updateAllElements() {
   webUI.wsShowElementClass("setupModeBar", setupMode);
   webUI.wsShowElementClass("OPT_AUTH", setupMode || config.auth.enable);
   updateSystemInfoElementsStatic();
+  if (gitUpdateDone) {
+    webUI.wsUpdateWebText("p11_git_progress", 100L, false);
+    webUI.wsUpdateWebText("p11_git_state", "done", false);
+    webUI.wsUpdateWebDialog("ota_update_done_dialog", "open");
+  } else if (gitCheck.load() == GitCheck::Checking) {
+    webUI.wsUpdateWebText("p11_git_state", "checking", false);
+  }
   updateSystemInfoElements(true);
   updateKesselMessages();
 }
 
 void webUIupdates() {
   if (EspSysUtil::OTA::getInstance().isActive()) return;
+  processGitHubVersion();
   webUpdateLog();
   if (systemTimer.cycleTrigger(1000)) updateSystemInfoElements();
 

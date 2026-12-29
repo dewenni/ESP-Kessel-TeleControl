@@ -1,6 +1,6 @@
 # Host tests
 
-The release and Pages workflows run all three C++17 tests with `python3 -B tests/run_tests.py` after `pio run -e esp32` has installed the ArduinoJson headers. You can also run the protocol and MQTT tests individually from the repository root.
+The release and Pages workflows run the C++17 host tests with `python3 -B tests/run_tests.py` after `pio run -e esp32` has installed the ArduinoJson headers. You can also run the protocol and MQTT tests individually from the repository root.
 
 ```sh
 c++ -std=c++17 -Iinclude tests/kessel_protocol.cpp src/kesselProtocol.cpp -o /tmp/kessel-protocol && /tmp/kessel-protocol
@@ -18,6 +18,8 @@ The modem and MQTT tests check that one-minute polls keep the RS232 sensor on, t
 The protocol test replays the dashboard counters with simulated uptime. It covers the six-minute steps, power loss and restoration, reports during an outage, a missing clock, an interrupted session, restart and station changes. It does not check the controller's transmission schedule.
 
 The protocol test also checks Pushover event lines, deduplication and the German and English statistics formats. It does not exercise the HTTP client, title or timestamp. None of the tests connect to a controller, a broker, Home Assistant or Pushover.
+
+The GitHub OTA test compiles the production release selector for ESP32, S3 and C3. A stand-in for ESP_Git_OTA supplies mixed release assets and records the selected firmware ID and progress callback. The test rejects mismatched chips, file types, versions and malformed tags. It checks that a missing asset clears the previous selection. HTTPS, flash writes and restart require a device test.
 
 ## Comfort bench comparison
 

@@ -279,7 +279,9 @@ Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der 
 
 Unter **Tools** kannst du `config.json` exportieren und importieren oder eine Sicherung direkt auf dem Gerät anlegen und wiederherstellen. Bewahre die Datei vertraulich auf. Die gespeicherten KESSEL-Meldungen liegen getrennt von der Konfiguration.
 
-Wähle unter **Tools** die zu deinem Boardprofil passende Datei `*_ota_*.bin` aus den [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) oder dem lokalen Ordner `release/`. Alternativ kannst du `.pio/build/<Profil>/firmware.bin` verwenden. Die Datei `*_flash_*.bin` ist für die Erstinstallation per USB vorgesehen.
+**Von GitHub** · Wähle **Tools → Von GitHub → GitHub-Version prüfen**. Der ESP braucht dafür selbst Internetzugang. Er bietet die Installation nur an, wenn das neueste öffentliche Release eine andere Version und die passende OTA-Datei für seinen Chip enthält. Eine ältere Version ist als solche gekennzeichnet. Bestätige zuerst die Installation und nach dem erfolgreichen Download und Schreiben den Neustart. Lass den ESP während des Updates am Strom.
+
+**Lokale Datei** · Wähle unter **Tools** die zu deinem Boardprofil passende Datei `*_ota_*.bin` aus den [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) oder dem lokalen Ordner `release/`. Alternativ kannst du `.pio/build/<Profil>/firmware.bin` verwenden. Die Datei `*_flash_*.bin` ist für die Erstinstallation per USB vorgesehen.
 
 Bei älteren Konfigurationen ohne `kessel.name` übernimmt die Firmware die neuen Standardwerte für Hostname und MQTT-Basistopic, wenn noch die Vorgaben von ESP-Kessel-FKA eingetragen sind. Eigene Namen, individuelle Topics und lokale Quittierungen bleiben erhalten.
 

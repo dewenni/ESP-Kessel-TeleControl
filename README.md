@@ -278,7 +278,9 @@ Select the version number to read the release notes. When you open the WebUI, yo
 
 Use **Tools** to export or import `config.json`, or create and restore a backup on the device. Keep the file private. The ESP32 stores KESSEL messages separately from the configuration.
 
-Under **Tools**, select the `*_ota_*.bin` file for your exact board profile from [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) or the local `release/` folder. You can also use `.pio/build/<profile>/firmware.bin`. Reserve `*_flash_*.bin` for initial installation over USB.
+**From GitHub** · Select **Tools → From GitHub → Check GitHub version**. The ESP needs internet access to check the latest public release. It offers an installation only if the version differs from the installed one and the release includes the matching OTA image for its chip. Older versions carry a downgrade warning. Confirm the installation, keep the ESP powered and confirm the restart once the firmware has been written.
+
+**Local file** · Under **Tools**, select the `*_ota_*.bin` file for your exact board profile from [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) or the local `release/` folder. You can also use `.pio/build/<profile>/firmware.bin`. Reserve `*_flash_*.bin` for initial installation over USB.
 
 When an older configuration lacks `kessel.name`, the firmware updates the original ESP-Kessel-FKA default hostname and MQTT base topic. Custom values and local acknowledgements are preserved.
 

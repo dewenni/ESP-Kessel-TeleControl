@@ -28,7 +28,7 @@ shutil.copyfile(demo / "demo.js", pages / "demo.js")
 shutil.copyfile(demo / "config.json", pages / "config.json")
 
 data = json.loads((project / "web/sim.json").read_text(encoding="utf-8"))
-data["status"].update(p00_version=version, p09_sw_version=version)
+data["status"].update(p00_version=version, p00_dialog_version=version, p09_sw_version=version)
 (pages / "sim.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 expected = {"index.html", "lib.css", "lib.js", "user.css", "user.js", "demo.js",

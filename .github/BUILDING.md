@@ -57,3 +57,30 @@ The job checks all nine files, the host tests and the OTA slot sizes before
 creating the release. It warns below 128 KiB free per slot. The notes include
 the sponsorship section automatically. The job leaves existing releases
 untouched and removes local build output on the runner after upload.
+
+The device selects only the exact OTA filename for its chip and the latest
+release tag. Keep the naming above in sync with `src/github.cpp` and the
+[host tests](../tests/README.md).
+
+## CA bundle for GitHub OTA
+
+ESP-IDF 6.1 builds embed Espressif's common CA bundle from
+`include/github_ca_bundle.bin`. The SDK verifies certificates and hostnames
+with this bundle. The firmware build uses the checked-in bytes so it can also
+build offline with cached dependencies.
+
+To refresh the bundle, use `gen_crt_bundle.py`, `cacrt_all.pem` and
+`cmn_crt_authorities.csv` together from the matching
+[ESP-IDF bundle source](https://github.com/espressif/esp-idf/tree/v6.1.1/components/mbedtls/esp_crt_bundle).
+Run the following command and copy the resulting `x509_crt_bundle` to
+`include/github_ca_bundle.bin`.
+
+```sh
+python gen_crt_bundle.py --input cacrt_all.pem --filter cmn_crt_authorities.csv
+```
+
+When upgrading ESP-IDF, check the bundle format and linker symbols before
+extending the version check in `src/github_ca_bundle.S`. Other SDK versions
+use their bundled trust store. Verify GitHub release lookup and the actual
+asset download on the device after updating the bundle. Also send a Pushover
+test notification because both HTTPS clients use this trust store.

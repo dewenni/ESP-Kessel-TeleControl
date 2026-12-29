@@ -21,3 +21,13 @@ with tempfile.TemporaryDirectory() as directory:
         subprocess.run(command, cwd=root, check=True)
         subprocess.run([str(binary)], cwd=directory, check=True)
         print(f"{name} passed", flush=True)
+
+    for profile in ("esp32", "esp32s3", "esp32c3"):
+        binary = Path(directory) / f"github_ota_{profile}"
+        subprocess.run(
+            ["c++", "-std=c++17", "-Itests/host", "-Iinclude", f'-DCONFIG_IDF_TARGET="{profile}"',
+             "tests/github_ota.cpp", "src/github.cpp", "-o", str(binary)],
+            cwd=root, check=True,
+        )
+        subprocess.run([str(binary)], cwd=directory, check=True)
+        print(f"github_ota ({profile}) passed", flush=True)

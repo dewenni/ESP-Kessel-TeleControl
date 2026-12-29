@@ -371,4 +371,3 @@
   .kessel-history-toolbar button { flex: 1 1 auto; }
 }
 #p08_history > p { margin: 0; }
-.tools-firmware .tools-update-methods { grid-template-columns: minmax(0, 1fr); }

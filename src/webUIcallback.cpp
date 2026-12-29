@@ -18,6 +18,14 @@ void webCallback(const char *elementId, const char *value) {
   if (!strcmp(value, "XxXxXxXxXxX") &&
       (strstr(elementId, "_password") || !strcmp(elementId, "cfg_pushover_token") ||
        !strcmp(elementId, "cfg_pushover_user_key"))) return;
+  if (!strcmp(elementId, "check_git_version") || !strcmp(elementId, "p11_check_git_btn")) {
+    requestGitHubVersion();
+    return;
+  }
+  if (!strcmp(elementId, "p00_update_btn")) {
+    requestGitHubUpdate(value);
+    return;
+  }
   // OTA-Confirm
   if (strcmp(elementId, "p00_ota_confirm_btn") == 0) {
     webUI.wsUpdateWebDialog("ota_update_done_dialog", "close");
