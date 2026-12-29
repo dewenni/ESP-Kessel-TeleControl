@@ -149,6 +149,8 @@ Den **Anlagennamen** im Dashboard kannst du unter **Einstellungen → Gerät** �
 | **Logbuch** | Laufende Systemmeldungen im RAM. Beim Leeren bleiben die gespeicherten KESSEL-SMS erhalten. |
 | **Hilfe** | Anschluss, Einstellungen und durchsuchbare Meldungstabelle. Suche zum Beispiel nach `72`, `072`, `E:072` oder `Motorfehler`. |
 
+**AT-Diagnose** – Wähle im **Logbuch** die Stufe **Debug** und aktiviere die Aufzeichnung. Zeilen mit `KESSEL` erscheinen auch im seriellen Monitor bei 115200 Baud. `RX` kommt von der Comfort, `TX` ist die Antwort des ESP. Die vorangestellte Baudrate gilt für die Modemschnittstelle. `Idle probe` zeigt die automatische Baudratensuche an. Erst `SMS stored` bestätigt das Speichern einer Meldung. Die AT-Diagnose blendet Rufnummern, PINs und SMS-Inhalte aus. Stelle nach der Prüfung den vorherigen Log-Level wieder ein.
+
 <details>
 <summary>Welche Meldungen zählt die Firmware als Alarm?</summary>
 

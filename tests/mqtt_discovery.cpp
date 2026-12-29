@@ -22,6 +22,7 @@ const std::string discovery = "homeassistant/device/kessel_112233445566/config";
 
 void cycle() {
   tick += 1100;
+  modem.cyclic(tick);
   mqttCustomCyclic();
 }
 

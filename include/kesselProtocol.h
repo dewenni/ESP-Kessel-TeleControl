@@ -13,7 +13,8 @@ const char *comfortAckName(ComfortAck state);
 class KesselModem {
 public:
   KesselModem(bool (*writeReply)(const char *), bool (*changeBaud)(uint32_t), bool (*saveSms)(const char *));
-  void begin(uint32_t now);
+  using Trace = void (*)(uint32_t baud, const char *input, size_t length, const char *result);
+  void begin(uint32_t now, Trace trace = nullptr);
   void receive(uint8_t byte, uint32_t now);
   void cyclic(uint32_t now);
   void discardFrame();
@@ -28,6 +29,7 @@ public:
   uint32_t errors() const { return errorCount; }
 
 private:
+  Trace trace = nullptr;
   bool (*reply)(const char *);
   bool (*setBaud)(uint32_t);
   bool (*store)(const char *);
@@ -36,6 +38,7 @@ private:
   bool sms = false;
   bool overflow = false;
   bool skipLf = false;
+  bool commandPending = false;
   bool textMode = true;
   bool heardCommand = false;
   uint32_t lastByte = 0;
@@ -54,7 +57,8 @@ private:
   void observeSms(const char *text, uint32_t now);
   void resetAck();
   void expireAck(uint32_t now);
-  void listSms(uint32_t now);
+  const char *listSms(uint32_t now);
+  void finishCommand(uint32_t now);
   void command(uint32_t now);
   void clearFrame();
 };

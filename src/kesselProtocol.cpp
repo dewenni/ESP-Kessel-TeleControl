@@ -9,7 +9,10 @@ namespace {
 constexpr char ok[] = "\r\nOK\r\n";
 constexpr char error[] = "\r\nERROR\r\n";
 constexpr char smsError[] = "\r\n+CMS ERROR: 500\r\n";
-constexpr uint32_t idleBeforeProbe = 15000;
+constexpr uint32_t recentTraffic = 15000;
+// The Comfort can pause for a full minute between polls at 115200 baud.
+constexpr uint32_t sessionIdle = 75000;
+constexpr uint32_t commandDelay = 40;
 constexpr uint32_t probeInterval = 2000;
 constexpr uint32_t commandTimeout = 1000;
 constexpr uint32_t smsTimeout = 10000;
@@ -38,10 +41,11 @@ const char *comfortAckName(ComfortAck state) {
 }
 
 bool KesselModem::trafficActive(uint32_t now) const {
-  return heardCommand && now - lastCommand < idleBeforeProbe;
+  return heardCommand && now - lastCommand < recentTraffic;
 }
 
-void KesselModem::begin(uint32_t now) {
+void KesselModem::begin(uint32_t now, Trace callback) {
+  trace = callback;
   lastCommand = lastSwitch = now;
   resetAck();
 }
@@ -55,6 +59,7 @@ void KesselModem::resetAck() {
 void KesselModem::clearFrame() {
   used = 0;
   sms = false;
+  commandPending = false;
   overflow = false;
   skipLf = false;
 }
@@ -115,12 +120,9 @@ void KesselModem::observeSms(const char *text, uint32_t now) {
   }
 }
 
-void KesselModem::listSms(uint32_t now) {
+const char *KesselModem::listSms(uint32_t now) {
   expireAck(now);
-  if (ack != ComfortAck::Queued) {
-    reply(ok);
-    return;
-  }
+  if (ack != ComfortAck::Queued) return reply(ok) ? "TX OK" : "TX failed";
 
   // TS 27.005 +CMGL, slot 1. Reply to the destination of the last alarm.
   char response[128];
@@ -134,8 +136,7 @@ void KesselModem::listSms(uint32_t now) {
   } else {
     if (!timed) {
       ack = ComfortAck::Failed;
-      reply(ok);
-      return;
+      return reply(ok) ? "TX OK (no clock)" : "TX failed";
     }
     // SMS-DELIVER with no SMSC, swapped address/time digits and one GSM-7 digit '1'.
     const bool international = sender[0] == '+';
@@ -155,40 +156,56 @@ void KesselModem::listSms(uint32_t now) {
   inboxRead = reply(response);
   ack = inboxRead ? ComfortAck::Sent : ComfortAck::Failed;
   ackSince = now;
+  return inboxRead ? "TX +CMGL: [hidden], OK" : "TX failed";
+}
+
+void KesselModem::finishCommand(uint32_t now) {
+  commandPending = false;
+  command(now);
+  used = 0;
+  overflow = false;
 }
 
 void KesselModem::command(uint32_t now) {
   if (overflow || strncmp(buffer, "AT", 2) != 0) {
+    if (trace) trace(baud, "frame", used, overflow ? "invalid byte/length" : "missing AT");
     ++errorCount;
     return;
   }
   heardCommand = true;
   lastCommand = now;
 
+  const uint32_t rxBaud = baud;
+  const char *result;
   if (strcmp(buffer, "AT") == 0 || strcmp(buffer, "ATE0") == 0) {
-    reply(ok);
+    result = reply(ok) ? "TX OK" : "TX failed";
   } else if (strcmp(buffer, "AT+IPR=0") == 0) {
     // The transport drains TX before it changes the speed.
     if (reply(ok) && setBaud(115200)) {
       baud = 115200;
+      result = "TX OK -> 115200";
       lastSwitch = now;
       textMode = false;
       // A new modem session must never deliver a previous session's reply.
       resetAck();
     } else {
+      result = "TX/baud change failed";
       ++errorCount;
     }
   } else if (strcmp(buffer, "AT+CPIN?") == 0) {
-    reply("\r\n+CPIN: READY\r\nOK\r\n");
+    result = reply("\r\n+CPIN: READY\r\nOK\r\n") ? "TX +CPIN: READY, OK" : "TX failed";
+  } else if (strcmp(buffer, "AT^SPIC") == 0) {
+    // The Comfort queries the retry counter even after CPIN: READY. No physical SIM.
+    result = reply("\r\n^SPIC: 3\r\n\r\nOK\r\n") ? "TX ^SPIC: 3, OK" : "TX failed";
   } else if (strcmp(buffer, "AT+CMGF=1") == 0 || strcmp(buffer, "AT+CMGF=0") == 0) {
     textMode = buffer[8] == '1';
-    reply(ok);
+    result = reply(ok) ? "TX OK" : "TX failed";
   } else if (strcmp(buffer, "AT+CMGL=0") == 0 || strcmp(buffer, "AT+CMGL=4") == 0 || strcmp(buffer, "AT+CMGL=\"REC UNREAD\"") == 0 ||
              strcmp(buffer, "AT+CMGL=\"ALL\"") == 0 || strcmp(buffer, "AT+CMGL") == 0) {
-    listSms(now);
+    result = listSms(now);
   } else if (inboxRead && (!strcmp(buffer, "AT+CMGD=1") || !strcmp(buffer, "AT+CMGD=1,0"))) {
     inboxRead = false;
-    reply(ok);
+    result = reply(ok) ? "TX OK" : "TX failed";
   } else if (textMode && strncmp(buffer, "AT+CMGS=\"", 9) == 0 && used > 10 && buffer[used - 1] == '"') {
     // Keep accepting outbound messages even if the address cannot be used for a reply.
     destination[0] = '\0';
@@ -199,10 +216,31 @@ void KesselModem::command(uint32_t now) {
       destination[number.size()] = '\0';
     }
     sms = reply("\r\n> ");
+    if (trace) trace(rxBaud, "AT+CMGS=[hidden]", used, sms ? "TX >" : "TX failed");
+    return;
   } else {
     ++errorCount;
-    reply(error);
+    const bool sent = reply(error);
+    if (trace) {
+      // Preserve basic, compound and vendor commands. Stop before arguments,
+      // dial strings or runs of digits, even for an unrecognized command.
+      char name[28] = "AT";
+      size_t i = 2;
+      for (; i < used && i < sizeof(name) - 1; ++i) {
+        const char c = buffer[i];
+        if (strchr("=\",;:", c) || (digit(c) && digit(buffer[i + 1]))) break;
+        if ((c == 'D' || c == 'd') && (i == 2 || buffer[i - 1] == ' ')) {
+          name[i++] = c;
+          break;
+        }
+        name[i] = c;
+      }
+      trace(rxBaud, name, used, sent ? "TX ERROR (unsupported)" : "TX failed (unsupported)");
+    }
+    return;
   }
+  // Only fixed, recognized commands reach here. Log after the timing-sensitive IPR switch.
+  if (trace) trace(rxBaud, buffer, used, result);
 }
 
 void KesselModem::receive(uint8_t byte, uint32_t now) {
@@ -210,23 +248,30 @@ void KesselModem::receive(uint8_t byte, uint32_t now) {
   const bool ignoredLf = skipLf && byte == '\n';
   skipLf = false;
   if (ignoredLf) return;
+  // A pipelined frame must not overwrite the command waiting in the same buffer.
+  if (commandPending) finishCommand(now);
 
   if (sms) {
     if (byte == 0x1b) {
+      const size_t length = used;
       clearFrame();
-      reply(ok);
+      const bool sent = reply(ok);
+      if (trace) trace(baud, "SMS cancelled", length, sent ? "TX OK" : "TX failed");
       return;
     }
     if (byte == 0x1a) {
       buffer[used] = '\0';
       if (!overflow && used && store(buffer)) {
         observeSms(buffer, now);
-        reply("\r\n+CMGS: 1\r\n\r\nOK\r\n");
+        const bool sent = reply("\r\n+CMGS: 1\r\n\r\nOK\r\n");
+        if (trace) trace(baud, "SMS stored", used, sent ? "TX +CMGS: 1, OK" : "TX failed");
       } else {
         // A dropped SMS might contain a new fault or a change of station.
         if (ack == ComfortAck::Queued || canRequestAck()) resetAck();
         ++errorCount;
-        reply(smsError);
+        const bool sent = reply(smsError);
+        const char *reason = overflow ? "SMS invalid" : (used ? "SMS store failed" : "SMS empty");
+        if (trace) trace(baud, reason, used, sent ? "TX +CMS ERROR: 500" : "TX failed");
       }
       lastCommand = now;
       clearFrame();
@@ -235,13 +280,17 @@ void KesselModem::receive(uint8_t byte, uint32_t now) {
   } else {
     if (byte == '\n') return;
     if (byte == '\r') {
+      skipLf = true;
       if (used || overflow) {
         buffer[used] = '\0';
-        command(now);
+        // Match the USB-RS232 capture: IPR and high-speed ATE0 were immediate.
+        // Leave the other commands in the parser buffer until their reply is due.
+        if (overflow || !strcmp(buffer, "AT+IPR=0") || (baud == 115200 && !strcmp(buffer, "ATE0"))) {
+          finishCommand(now);
+        } else {
+          commandPending = true;
+        }
       }
-      used = 0;
-      overflow = false;
-      skipLf = true;
       return;
     }
   }
@@ -255,13 +304,21 @@ void KesselModem::receive(uint8_t byte, uint32_t now) {
 
 void KesselModem::cyclic(uint32_t now) {
   expireAck(now);
+  if (commandPending) {
+    if (now - lastByte >= commandDelay) finishCommand(now);
+    return;
+  }
   if ((sms || used || overflow) && now - lastByte >= (sms ? smsTimeout : commandTimeout)) {
-    if (sms) reply(smsError);
+    const char *result = "discarded";
+    if (sms) result = reply(smsError) ? "TX +CMS ERROR: 500" : "TX failed";
+    if (trace) trace(baud, sms ? "SMS timeout" : "AT timeout", used, result);
     discardFrame();
   }
+  const uint32_t idleBeforeProbe = heardCommand && baud == 115200 ? sessionIdle : recentTraffic;
   if (!sms && now - lastCommand >= idleBeforeProbe && now - lastSwitch >= probeInterval) {
     const uint32_t nextBaud = baud == 9600 ? 115200 : 9600;
     lastSwitch = now;
+    if (trace && (used || overflow)) trace(baud, "partial frame", used, "discarded on probe");
     clearFrame();
     if (setBaud(nextBaud)) {
       baud = nextBaud;

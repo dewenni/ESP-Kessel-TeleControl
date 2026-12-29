@@ -54,15 +54,24 @@ bool storeSms(const char *text) {
   return true;
 }
 
+void traceModem(uint32_t baud, const char *input, size_t length, const char *result) {
+  ESP_LOGD(tag, "%lu RX %s (%u B) | %s", static_cast<unsigned long>(baud), input, static_cast<unsigned>(length), result);
+}
+
 bool reply(const char *text) {
   const size_t length = strlen(text);
   const int written = uart_write_bytes(port, text, length);
   if (written > 0) txBytes += written;
-  return written == static_cast<int>(length);
+  if (written == static_cast<int>(length)) return true;
+  ESP_LOGD(tag, "UART TX failed (%d/%u B)", written, static_cast<unsigned>(length));
+  return false;
 }
 
 bool changeBaud(uint32_t baud) {
-  return uart_wait_tx_done(port, pdMS_TO_TICKS(40)) == ESP_OK && uart_set_baudrate(port, baud) == ESP_OK;
+  esp_err_t err = uart_wait_tx_done(port, pdMS_TO_TICKS(40));
+  if (err == ESP_OK) err = uart_set_baudrate(port, baud);
+  if (err != ESP_OK) ESP_LOGD(tag, "UART switch to %lu failed: %s", static_cast<unsigned long>(baud), esp_err_to_name(err));
+  return err == ESP_OK;
 }
 
 KesselModem modem(reply, changeBaud, storeSms);
@@ -94,7 +103,10 @@ void kesselSetup() {
     ESP_LOGE(tag, "Cannot open persistent SMS storage");
   }
 
-  if (config.kessel.rx < 0 || config.kessel.tx < 0) return;
+  if (config.kessel.rx < 0 || config.kessel.tx < 0) {
+    ESP_LOGD(tag, "UART disabled (RX=%d TX=%d)", config.kessel.rx, config.kessel.tx);
+    return;
+  }
   uart_config_t cfg{};
   cfg.baud_rate = 9600;
   cfg.data_bits = UART_DATA_8_BITS;
@@ -110,27 +122,43 @@ void kesselSetup() {
     return;
   }
   uartActive = true;
-  modem.begin(millis());
+  modem.begin(millis(), traceModem);
+  ESP_LOGD(tag, "UART1 RX=%d TX=%d at %d baud", config.kessel.rx, config.kessel.tx, cfg.baud_rate);
 }
 
 void kesselCyclic() {
   if (!uartActive) return;
   uart_event_t event;
   while (xQueueReceive(uartEvents, &event, 0) == pdTRUE) {
-    if (event.type == UART_FIFO_OVF || event.type == UART_BUFFER_FULL) {
-      uart_flush_input(port);
-      modem.discardFrame();
-    } else if (event.type == UART_FRAME_ERR || event.type == UART_PARITY_ERR) {
-      uart_flush_input(port);
-      modem.discardFrame();
+    const char *reason;
+    switch (event.type) {
+    case UART_FIFO_OVF: reason = "FIFO overflow"; break;
+    case UART_BUFFER_FULL: reason = "buffer full"; break;
+    case UART_FRAME_ERR: reason = "framing error"; break;
+    case UART_PARITY_ERR: reason = "parity error"; break;
+    default: continue;
     }
+    uart_flush_input(port);
+    modem.discardFrame();
+    ESP_LOGD(tag, "%lu RX %s, input flushed (#%lu)", static_cast<unsigned long>(modem.baudrate()), reason,
+             static_cast<unsigned long>(modem.errors()));
   }
 
   uint8_t bytes[128];
   const int count = uart_read_bytes(port, bytes, sizeof(bytes), 0);
-  if (count > 0) rxBytes += count;
+  static bool probing = false;
+  if (count > 0) {
+    rxBytes += count;
+    probing = false;
+  }
   for (int i = 0; i < count; ++i) modem.receive(bytes[i], millis());
+  const uint32_t previousBaud = modem.baudrate();
   modem.cyclic(millis());
+  if (!probing && previousBaud != modem.baudrate()) {
+    probing = true;
+    ESP_LOGD(tag, "Idle probe: alternating %lu / %lu baud", static_cast<unsigned long>(previousBaud),
+             static_cast<unsigned long>(modem.baudrate()));
+  }
 }
 
 const KesselModem &kesselModem() { return modem; }

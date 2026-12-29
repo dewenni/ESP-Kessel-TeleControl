@@ -36,6 +36,7 @@ bool startSession() {
   Serial1.updateBaudRate(115200);
   return command("ATE0\r") &&
          command("AT+CPIN?\r", "\r\n+CPIN: READY\r\nOK\r\n") &&
+         command("AT^SPIC\r", "\r\n^SPIC: 3\r\n\r\nOK\r\n") &&
          command("AT+CMGF=1\r") &&
          command("AT+CMGL=0\r");
 }

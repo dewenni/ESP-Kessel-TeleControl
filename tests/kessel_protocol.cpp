@@ -26,13 +26,80 @@ bool storeSms(const char *text) {
 }
 
 void feed(KesselModem &modem, const std::string &bytes) {
-  for (const unsigned char byte : bytes) modem.receive(byte, ++tick);
+  for (const unsigned char byte : bytes) {
+    modem.receive(byte, ++tick);
+    if (byte == '\r') modem.cyclic(tick += 40);
+  }
 }
 
 void expect(std::initializer_list<std::string> expected) {
   assert(transcript == std::vector<std::string>(expected));
   transcript.clear();
 }
+}
+
+static void testComfortTiming() {
+  KesselModem modem(writeReply, changeBaud, storeSms);
+  modem.begin(tick);
+  const auto receive = [&](const std::string &bytes) {
+    for (const unsigned char byte : bytes) modem.receive(byte, ++tick);
+  };
+  receive("AT+IPR=0\rATE0\r");
+  expect({"\r\nOK\r\n", "115200", "\r\nOK\r\n"});
+  receive("AT+CPIN?\r\n");
+  modem.cyclic(tick += 39);
+  expect({});
+  modem.cyclic(++tick);
+  expect({"\r\n+CPIN: READY\r\nOK\r\n"});
+  modem.cyclic(tick += 61000);
+  assert(modem.baudrate() == 115200 && !modem.trafficActive(tick));
+  receive("ATE0\rAT+CMGF=1\r");
+  expect({"\r\nOK\r\n"});
+  modem.cyclic(tick += 40);
+  expect({"\r\nOK\r\n"});
+  receive("AT+CMGS=\"0\"\r");
+  modem.discardFrame();
+  modem.cyclic(tick += 40);
+  expect({});
+}
+
+static void testModemTrace() {
+  static std::vector<std::string> log;
+  KesselModem modem(writeReply, changeBaud, storeSms);
+  modem.begin(tick, [](uint32_t baud, const char *input, size_t, const char *result) {
+    log.emplace_back(std::to_string(baud) + " " + input + " | " + result);
+  });
+  feed(modem, "AT+IPR=0\rAT+CMGF=1\rAT+CPIN=\"5678\"\rAT+CMGS=\"+4912345\"\r");
+  feed(modem, "von: Secret E:072(Private)\032");
+  assert(modem.requestAck(tick));
+  feed(modem, "AT^SPIC\rAT+CMGL=4\rAT+CMGL=4\r");
+  feed(modem, "AT&F0E0\rAT^SYS?\rAT +CSQ\rATD+4912345;\r");
+  feed(modem, "invalid\rAT+CMGS=\"+4912345\"\runfinished");
+  tick += 10000;
+  modem.cyclic(tick);
+  writeOK = false;
+  feed(modem, "AT\r");
+  writeOK = true;
+  const std::vector<std::string> expected = {
+      "9600 AT+IPR=0 | TX OK -> 115200",
+      "115200 AT+CMGF=1 | TX OK",
+      "115200 AT+CPIN | TX ERROR (unsupported)",
+      "115200 AT+CMGS=[hidden] | TX >",
+      "115200 SMS stored | TX +CMGS: 1, OK",
+      "115200 AT^SPIC | TX ^SPIC: 3, OK",
+      "115200 AT+CMGL=4 | TX +CMGL: [hidden], OK",
+      "115200 AT+CMGL=4 | TX OK",
+      "115200 AT&F0E0 | TX ERROR (unsupported)",
+      "115200 AT^SYS? | TX ERROR (unsupported)",
+      "115200 AT +CSQ | TX ERROR (unsupported)",
+      "115200 ATD | TX ERROR (unsupported)",
+      "115200 frame | missing AT",
+      "115200 AT+CMGS=[hidden] | TX >",
+      "115200 SMS timeout | TX +CMS ERROR: 500",
+      "115200 AT | TX failed",
+  };
+  assert(log == expected);
+  transcript.clear();
 }
 
 static void testComfortAck() {
@@ -161,6 +228,8 @@ static void testTeleControlAlarms() {
 }
 
 int main() {
+  testComfortTiming();
+  testModemTrace();
   testComfortAck();
   testTeleControlAlarms();
   KesselModem modem(writeReply, changeBaud, storeSms);
@@ -168,8 +237,9 @@ int main() {
   feed(modem, "AT\rATE0\rAT+IPR=0\r");
   expect({"\r\nOK\r\n", "\r\nOK\r\n", "\r\nOK\r\n", "115200"});
   assert(modem.baudrate() == 115200);
-  feed(modem, "ATE0\rAT+CPIN?\rAT+CMGF=1\rAT+CMGL=0\r");
-  expect({"\r\nOK\r\n", "\r\n+CPIN: READY\r\nOK\r\n", "\r\nOK\r\n", "\r\nOK\r\n"});
+  feed(modem, "ATE0\rAT+CPIN?\rAT^SPIC\rAT+CMGF=1\rAT+CMGL=0\r");
+  expect({"\r\nOK\r\n", "\r\n+CPIN: READY\r\nOK\r\n", "\r\n^SPIC: 3\r\n\r\nOK\r\n", "\r\nOK\r\n", "\r\nOK\r\n"});
+  assert(modem.errors() == 0 && modem.baudrate() == 115200);
 
   const char sms[] = "von: Musterstation E:000(Klappe Handbetrieb)E:004(Ak. Alarm quittiert)\r\n";
   feed(modem, "AT+CMGS=\"0\"\r\n");
@@ -192,7 +262,7 @@ int main() {
   feed(modem, "AT+CMGF=0\rAT+CMGS=42\r");
   expect({"\r\nOK\r\n", "\r\nERROR\r\n"});
 
-  tick += 15000;
+  tick += 75000;
   modem.cyclic(tick);
   expect({"9600"});
   feed(modem, "AT\rAT+IPR=0\r");

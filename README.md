@@ -148,6 +148,8 @@ Change the **Installation name** under **Settings → Device** to customise the 
 | **Logger** | System messages in RAM. Clearing the log leaves stored KESSEL messages intact. |
 | **Help** | Wiring, settings and a searchable message table. Try `72`, `072`, `E:072` or `motor`. |
 
+**AT diagnostics** – In **Logger**, set the level to **Debug** and enable recording. Lines tagged `KESSEL` also appear in the serial monitor at 115200 baud. `RX` comes from the Comfort and `TX` is the ESP’s reply. The leading baud rate refers to the modem port. `Idle probe` indicates automatic baud rate detection. Look for `SMS stored` to confirm that the ESP saved a message. The AT trace omits phone numbers, PINs and SMS content. Restore the previous log level after testing.
+
 <details>
 <summary>Which messages count as alarms?</summary>
 
