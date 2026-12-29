@@ -5,7 +5,7 @@
 
 **KESSEL-Meldungen auf dem ESP32 empfangen und im Browser anzeigen**
 
-[🇬🇧 English version](README.md) · [Inbetriebnahme](#inbetriebnahme) · [MQTT](#mqtt) · [Home Assistant](#home-assistant) · [Pushover](#pushover)
+[🇬🇧 English version](README.md) · [WebUI-Demo](https://dewenni.github.io/ESP-Kessel-TeleControl/) · [Inbetriebnahme](#inbetriebnahme) · [MQTT](#mqtt) · [Home Assistant](#home-assistant) · [Pushover](#pushover)
 
 </div>
 
@@ -34,19 +34,18 @@ Ich entwickle und pflege dieses Projekt in meiner Freizeit. Wenn es dir gefällt
 
 -----
 
-
 Der ESP32 emuliert das TeleControl-Modem am **MODEM-Anschluss** eines KESSEL Comfort-Schaltgeräts. Die Comfort sendet ihre Meldungen wie gewohnt als SMS an das Modem. Der ESP32 speichert sie vor Ort und zeigt sie in der WebUI an. Dafür brauchst du weder eine SIM-Karte noch einen Mobilfunkvertrag oder eine Hausautomation.
 
 Wenn du auch unterwegs informiert werden möchtest, kannst du Meldungen per **Pushover** aufs Smartphone schicken. Über **MQTT** kannst du sie in deiner Hausautomation weiterverarbeiten oder länger archivieren.
 
-![Dashboard mit zwei unquittierten Alarmen und einem quittierten Rückstau mit Entwarnung](Doc/dashboard-de.png)
+![Dashboard mit Betriebswerten, Modemstatus und drei Alarmen im Filter „Alle“](Doc/dashboard-de.png)
 
-*Beispiel mit dem Filter „Alle“. Netzausfall und Motorfehler sind noch unquittiert. Für den Rückstau von gestern liegt eine Entwarnung vor.*
+*Beispiel aus der WebUI-Demo mit dem Filter „Alle“. Für den aktuellen Rückstau fehlt noch die Entwarnung. Für den Netzausfall und den früheren Rückstau liegen sowohl die lokale Quittierung als auch die Entwarnung der Comfort vor.*
 
 <details>
 <summary>Mobile Ansicht mit denselben Beispieldaten</summary>
 
-<img src="Doc/mobile-de.png" width="320" alt="Mobiles Dashboard mit Alarmverlauf und letzter SMS">
+<img src="Doc/mobile-de.png" width="320" alt="Mobiles Dashboard mit Betriebswerten, Alarmen und letzter SMS">
 
 </details>
 
@@ -56,6 +55,8 @@ Wenn du auch unterwegs informiert werden möchtest, kannst du Meldungen per **Pu
 - [Hardware und Anschluss](#hardware-und-anschluss)
 - [Inbetriebnahme](#inbetriebnahme)
 - [WebUI](#webui)
+  - [Dashboard](#dashboard) · [Meldungen](#meldungen) · [System](#system) · [Logbuch](#logbuch)
+  - [Tools](#tools) · [Einstellungen](#einstellungen) · [Hilfe](#hilfe)
 - [Alarme quittieren](#alarme-quittieren)
 - [MQTT](#mqtt), [Home Assistant](#home-assistant) und [Pushover](#pushover)
 - [Updates und Sicherung](#updates-und-sicherung)
@@ -67,7 +68,7 @@ KESSEL bietet das [TeleControl-Modem 28792](https://www.kessel.de/produkte/artik
 
 | Schaltgerät | Stand |
 | --- | --- |
-| Staufix FKA Comfort, 230 V | AT-Dialog, SMS-Empfang und Tonquittierung (`201`) mit der Modemsoftware über USB-RS232 bestätigt. Fehlerquittierung (`202`) und Dauerbetrieb mit dem ESP32 sind noch offen. |
+| Staufix FKA Comfort, 230 V | AT-Dialog und SMS-Empfang am Prüfstand mit ESP32-WROOM und ESP32-C3 bestätigt. Mit dem WROOM ließ sich auch der Alarmton per Antwort-SMS quittieren (`201`). Fehlerquittierung (`202`) und Dauerbetrieb sind noch offen. |
 | Weitere Comfort-Geräte mit TeleControl | Je nach Modell und Firmware möglich, bisher nicht bestätigt. |
 | Connect Pro mit LTE-Modul 72300 | Andere Schnittstelle, wird nicht unterstützt. |
 
@@ -77,15 +78,27 @@ KESSEL bietet das [TeleControl-Modem 28792](https://www.kessel.de/produkte/artik
 ## Hardware und Anschluss
 
 - **ESP32** (4 MB Flash), **ESP32-S3** (8 MB) oder **ESP32-C3** (4 MB) mit USB-Versorgung
-- **MAX3232-Modul** für 3,3 V und 115200 Baud, z. B. das abgebildete **HW-027**
+- **MAX3232-Modul** für 3,3 V und 115200 Baud, z. B. ein **HW-027**
 - Drei Leitungen zur Comfort (**TxD, RxD, GND**) und vier zum ESP32 (**TX, RX, 3V3, GND**)
 - WLAN oder optional ein **W5500** für Ethernet
 
-<img src="Doc/max3232-hw-027.png" alt="HW-027 an KESSEL MODEM und ESP32, Ansicht von der Kondensatorseite" width="500">
-
 **[Verdrahtungsanleitung, GPIO-Beispiele und Schaltplan](Doc/hardware_DE.md)**
 
-Nur die abgebildete Kondensatorseite verwenden. Das linke Plus-Pad (**NC**) und die Klemme **RS** an der Comfort bleiben frei. RS232 niemals direkt an ESP32-GPIOs anschließen. Arbeiten im Schaltgerät nur durch eine Elektrofachkraft.
+> [!WARNING]
+> Arbeiten im Schaltgerät nur durch eine Elektrofachkraft. RS232 niemals direkt an ESP32-GPIOs anschließen.
+
+<img src="Doc/fka_comfort.jpeg" width="800" alt="Geöffnete Staufix FKA Comfort mit Display, orangefarbener MODEM-Klemme und angeschlossenem Modul im Gehäusedeckel">
+
+*Staufix FKA Comfort mit Firmware 1.7.01. Die drei Leitungen an der orangefarbenen MODEM-Klemme unten rechts auf der Platine führen zum Modul im Deckel.*
+
+<details>
+<summary>Anschlussbeispiel für das MAX3232-Modul HW-027 anzeigen</summary>
+
+<img src="Doc/max3232-hw-027.png" alt="HW-027 an KESSEL MODEM und ESP32, Ansicht von der Kondensatorseite" width="500">
+
+Verwende beim abgebildeten HW-027 die Kondensatorseite. Das linke Plus-Pad (**NC**) und die Klemme **RS** an der Comfort bleiben frei.
+
+</details>
 
 ## Inbetriebnahme
 
@@ -105,22 +118,28 @@ Die WebUI ist in der Firmware enthalten. Du brauchst dafür keinen separaten Dat
 
 1. Verbinde dich mit dem WLAN **ESP-Kessel-TeleControl** und öffne [192.168.4.1](http://192.168.4.1/).
 2. Melde dich im Setup-Modus mit `admin` und `kessel-setup!` an.
-3. Richte unter **Einstellungen** dein WLAN ein oder aktiviere Ethernet. Beim W5500 trägst du die angeschlossenen SPI-Pins, IRQ und Reset ein. Du kannst Ethernet auch ohne WLAN-Zugangsdaten einrichten.
-4. Wähle unter **Einstellungen → Gerät → GPIO-Zuweisung** die Pins für RX und TX entsprechend der Verdrahtung. Erst mit einem gültigen Pinpaar startet der Modemdialog.
-5. Richte die Uhrzeit über NTP ein und aktiviere die WebUI-Anmeldung mit eigenen Zugangsdaten. Wer die WebUI bedienen kann, kann auch eine Quittierung an die Comfort senden.
-6. Speichere die Einstellungen und starte den ESP32 neu. Öffne anschließend die im Router angezeigte IP-Adresse. Der voreingestellte Hostname lautet `ESP-Kessel-TeleControl`.
+3. Richte unter **Einstellungen → Netzwerk** dein WLAN ein oder aktiviere Ethernet. Mit einem W5500 kannst du den ESP32 auch ohne WLAN-Zugangsdaten betreiben.
+4. Trage unter **Einstellungen → Gerät → GPIO-Zuweisung** die Pins für RX und TX gemäß deiner [Verdrahtung](Doc/hardware_DE.md) ein. Für den W5500 brauchst du hier zusätzlich die SPI-, Interrupt- und Reset-Pins.
+5. Richte unter **Allgemein → Datum & Uhrzeit** NTP ein. Vergib unter **Zugriff & Wartung** eigene Zugangsdaten und aktiviere die WebUI-Anmeldung. Wer die WebUI bedienen kann, kann auch eine Quittierung an die Comfort senden.
+6. Wähle **Neustart**. Der ESP32 speichert die Einstellungen und übernimmt die GPIO-Zuweisung beim Start. Öffne anschließend die im Router angezeigte IP-Adresse. Der voreingestellte Hostname lautet `ESP-Kessel-TeleControl`.
+
+**Setup-Modus erneut aufrufen** – Drücke am laufenden ESP32 fünfmal kurz die Reset-Taste. Lass den ESP32 zwischen den Tastendrücken kurz anlaufen und warte jeweils weniger als fünf Sekunden. Die Konfiguration bleibt erhalten. Verbinde dich anschließend wie in Schritt 1 mit dem Setup-WLAN.
 
 ### Comfort einrichten
 
 Öffne am Schaltgerät **Einstellungen → Kommunikation** mit dem Zugangscode `1000`. Vergib einen eindeutigen Stationsnamen und trage unter **Eigene Nummer** eine Rufnummer mit Landesvorwahl ein. Wähle **GSM-Modem**, hinterlege unter **SMS-Ziel 1** eine Zielnummer und aktiviere die gewünschten Meldungsarten.
 
-Die Nummern gehören zum [Modemdialog der Comfort](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=2). Der ESP32 versendet keine Mobilfunk-SMS. Sobald die Comfort AT-Befehle sendet, zeigt das Dashboard **Modem aktiv**. Die Verbindung startet mit 9600 Baud und wechselt automatisch auf 115200 Baud.
+Die Nummern gehören zum [Modemdialog der Comfort](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=2). Der ESP32 versendet keine Mobilfunk-SMS. Sobald die Comfort AT-Befehle sendet, zeigt das Dashboard **Modem aktiv**. Der ESP32 erkennt die Baudrate automatisch (9600 oder 115200 Baud).
+
+**Funktionstest** – Aktiviere bei **SMS-Ziel 1** die Option **Ereignisse**. Löse an der Comfort unter **Wartung → Handbetrieb → Kommunikation → Test Nachricht** eine SMS aus. Prüfe unter **Dashboard → Betriebswerte**, ob Stationsname, Empfangszeit und Zähler aktualisiert wurden.
 
 ## WebUI
 
-[WebUI-Demo öffnen](https://dewenni.github.io/ESP-Kessel-TeleControl/). Mit den Beispieldaten kannst du Betriebswerte ansehen, Alarme filtern und Meldungen durchsuchen. Die Demo hat keine Verbindung zu einer Steuerung. Beim Neuladen werden deine Änderungen zurückgesetzt.
+[WebUI-Demo öffnen](https://dewenni.github.io/ESP-Kessel-TeleControl/) · [Simulation mit Wokwi](simulation/README.md#deutsch)
 
-Die WebUI ist auf Deutsch und Englisch verfügbar. Die Sprache wählst du unter **Einstellungen → Allgemein**.
+Die WebUI-Screenshots zeigen die Demo mit Beispieldaten. Dort kannst du Alarme filtern, die Meldungsliste als CSV herunterladen und Codes nachschlagen. Gerätefunktionen wie Quittieren, Löschen und Firmware-Updates sind deaktiviert. Zum Ausprobieren des Modemdialogs und der Quittierung ohne Hardware eignet sich die Wokwi-Simulation.
+
+Die Sprache der Oberfläche wählst du unter **Einstellungen → Allgemein**. Empfangene Meldungstexte bleiben in der Sprache der Comfort.
 
 ### Dashboard
 
@@ -134,25 +153,25 @@ Die **Betriebswerte** zeigen die letzte vollständige Statistik der Station mit 
 
 Beim **Netzbetrieb** erscheint nach sechs Minuten ein Schätzwert in Schritten von 0,1 h. Der ESP32 zählt ab Empfang der Statistik und pausiert zwischen Netzausfall (`019`) und Netzwiederkehr (`042`). Die Empfangszeiten können von den Ereigniszeiten abweichen. Eine neue Statistik ersetzt die Schätzung. Nach einem Neustart, einem Modem-Timeout oder bei fehlender Empfangszeit bleibt nur der gemeldete Stand sichtbar. Der ESP32 speichert die letzte vollständige Betriebsstatistik separat. Auch stündliche Berichte belegen damit keinen Platz im Meldungsverlauf.
 
-### Meldungen, System und Logbuch
+### Meldungen
 
-| Seite | Was du dort findest |
-| --- | --- |
-| **Meldungen** | Eine Zeile pro Ereignis mit Empfangszeit, SMS-ID, Station, Code und Text. **Nur Alarme** blendet einzelne Infomeldungen aus. |
-| **System** | Netzwerkstatus, Baudrate, serielle Fehler, Meldungsspeicher und die Anzahl überschriebener SMS mit ausstehendem Versand seit dem Start. |
-| **Logbuch** | Laufende Systemmeldungen im RAM. Beim Leeren bleiben die gespeicherten KESSEL-SMS erhalten. |
-| **Hilfe** | Anschluss, Einstellungen und durchsuchbare Meldungstabelle. Suche zum Beispiel nach `72`, `072`, `E:072` oder `Motorfehler`. |
+Die Liste zeigt pro Ereignis eine Zeile mit **Empfangszeit, SMS-ID, Station, Code und Text**. Alle Ereignisse einer SMS teilen sich Empfangszeit und SMS-ID. Ihre Reihenfolge bleibt erhalten.
 
-Alle Ereignisse einer SMS tragen dieselbe **SMS-ID** und Empfangszeit. Die Reihenfolge innerhalb der SMS bleibt erhalten. Bei identischem Code und Text erscheint nur der erste Eintrag. So steht `E:010(Logbuch gelesen)` auch bei doppelter Übermittlung innerhalb einer SMS nur einmal in der Liste. Nachrichten mit verschiedenen SMS-IDs bleiben getrennt, selbst wenn ihre Empfangszeit übereinstimmt.
+In der Demo enthält `#0043` zwei Meldungen. Bei **Alle Meldungen** siehst du `E:074` (Rückstau erkannt) und `E:073` (Klappe geschlossen). Mit **Nur Alarme** bleibt von dieser SMS nur `E:074` sichtbar. Die vorherige SMS `#0042` enthält die Betriebswerte und erscheint deshalb im Dashboard.
 
-Die Liste kennzeichnet unbekannte Codes und unvollständige SMS. Vollständige Betriebsberichte siehst du unter **Dashboard → Betriebswerte**. Deshalb kann es Lücken bei den SMS-IDs geben.
+<details>
+<summary>Meldungen mit Filter, CSV-Export und Löschfunktion anzeigen</summary>
 
-- **CSV herunterladen** exportiert die fünf Spalten der gefilterten Liste als UTF-8-Datei. Für ein vollständiges Archiv wählst du vorher **Alle Meldungen**.
-- **Meldungen löschen** leert nach Bestätigung den gesamten lokalen Verlauf, einschließlich ausgeblendeter Einträge, unquittierter Alarme und ihrer noch ausstehenden Zustellungen. Betriebswerte und Einstellungen bleiben erhalten. Die Comfort erhält keine Quittierung. Trifft vor dem Löschen eine neue Meldung ein, musst du den aktualisierten Verlauf erneut bestätigen.
+![Meldungsliste mit zwei Ereignissen aus SMS #0043 und sechs weiteren Einträgen](Doc/messages-de.png)
 
-Der ESP32 speichert den Verlauf in LittleFS. Beim ersten Start nach dem Update übernimmt er die bisherigen SMS aus dem NVS und entfernt die alten SMS-Einträge erst nach erfolgreichem Speichern und Prüfen. Ältere Firmware kann den neuen Verlauf nicht lesen.
+</details>
 
-**AT-Diagnose** – Wähle im **Logbuch** die Stufe **Debug** und aktiviere die Aufzeichnung. Zeilen mit `KESSEL` erscheinen auch im seriellen Monitor bei 115200 Baud. `RX` kommt von der Comfort, `TX` ist die Antwort des ESP. Die vorangestellte Baudrate gilt für die Modemschnittstelle. `Idle probe` zeigt die automatische Baudratensuche an. Erst `SMS stored` bestätigt das Speichern einer Meldung. Die AT-Diagnose blendet Rufnummern, PINs und SMS-Inhalte aus. Stelle nach der Prüfung den vorherigen Log-Level wieder ein.
+Wiederholt die Comfort innerhalb einer SMS denselben Code mit identischem Text, etwa `E:010(Logbuch gelesen)`, erscheint er einmal. Einträge aus verschiedenen SMS bleiben auch bei gleicher Empfangszeit getrennt. Die Liste kennzeichnet unbekannte Codes und unvollständige SMS.
+
+- **CSV herunterladen** exportiert die sichtbaren Zeilen als UTF-8-Datei. Wähle vorher **Alle Meldungen**, wenn du den gesamten Verlauf sichern möchtest. Die deutsche Oberfläche trennt die Spalten mit Semikolon, die englische mit Komma.
+- **Meldungen löschen** leert nach Bestätigung **den gesamten lokalen Verlauf**, auch bei aktivem Filter. Damit entfallen auch unquittierte Alarme und ausstehende Zustellungen dieser SMS. Betriebswerte und Einstellungen bleiben erhalten. Die Comfort erhält keine Quittierung. Kommt vorher eine neue Meldung hinzu, musst du den aktualisierten Verlauf erneut bestätigen.
+
+Der ESP32 speichert den Verlauf in LittleFS. Beim Wechsel von einer älteren Firmware übernimmt er vorhandene SMS aus dem NVS und entfernt die alten Einträge erst nach erfolgreichem Speichern und Prüfen. Ältere Firmware kann den neuen Verlauf nicht lesen.
 
 <details>
 <summary>Welche Meldungen zählt die Firmware als Alarm?</summary>
@@ -170,6 +189,78 @@ Die Firmware wertet 77 der 127 unterschiedlichen [TeleControl-IDs](https://asset
 | Stellmotoren und Erweiterungen E1/E2 | 251–252, 301–322 |
 
 Andere und unbekannte IDs bleiben als Informationen sichtbar. `000` bleibt im Original erhalten. Die Hilfe führt beide Bedeutungen von `351` aus der KESSEL-Tabelle auf.
+
+</details>
+
+### System
+
+Unter **KESSEL-Modem (RS232)** siehst du Baudrate, gesendete und empfangene Bytes, serielle Fehler und die Belegung des Meldungsspeichers. In der Demo ergeben sechs gespeicherte SMS acht Zeilen unter **Meldungen**. Ein eigener Zähler zeigt, wie viele SMS seit dem Start trotz ausstehender Zustellung überschrieben wurden.
+
+Prüfe bei Verbindungsproblemen den aktuellen Status von WLAN, Ethernet und MQTT. Der letzte MQTT-Fehler bleibt auch nach einer erfolgreichen Verbindung sichtbar. Außerdem findest du hier Firmwareversion, Laufzeit, Neustartgrund und freien Arbeitsspeicher.
+
+<details>
+<summary>Systemstatus und Speicherbelegung anzeigen</summary>
+
+![System mit WLAN, Ethernet, MQTT, RS232-Zählern und sechs von 100 gespeicherten SMS](Doc/system-de.png)
+
+</details>
+
+### Logbuch
+
+Das Logbuch hält bis zu 150 Systemmeldungen im RAM. Du kannst die Aufzeichnung pausieren und die Sortierung ändern. Ein Neustart, **Löschen** oder ein Wechsel des Log-Levels leert das Logbuch. Die KESSEL-SMS unter **Meldungen** bleiben erhalten.
+
+<details>
+<summary>Logbuch mit Verbindungsaufbau und SMS-Empfang anzeigen</summary>
+
+![Logbuch mit WLAN- und MQTT-Verbindung sowie den letzten drei SMS-IDs](Doc/logger-de.png)
+
+</details>
+
+**AT-Diagnose** – Wähle **Level: Debug** und aktiviere die **Aufzeichnung**, bevor du eine Testnachricht auslöst. Zeilen mit `KESSEL` erscheinen auch im seriellen Monitor bei 115200 Baud.
+
+- `RX` kommt von der Comfort, `TX` ist die Antwort des ESP32. Die vorangestellte Baudrate gilt für die Modemschnittstelle.
+- `Idle probe` zeigt die automatische Baudratensuche an. `SMS stored` bestätigt das Speichern einer SMS.
+
+Die AT-Diagnose blendet Rufnummern, PINs und SMS-Inhalte aus. Sichere benötigte Logzeilen, bevor du den vorherigen Log-Level wieder einstellst.
+
+### Tools
+
+Hier installierst du Firmware aus einer lokalen Datei oder direkt von GitHub. Unter **Konfiguration** kannst du die Einstellungen als Datei exportieren oder eine Sicherung auf dem ESP32 anlegen. Die Schritte und die passenden Dateien findest du unter [Updates und Sicherung](#updates-und-sicherung).
+
+<details>
+<summary>Firmware-Update und Konfiguration anzeigen</summary>
+
+![Tools mit lokaler Firmwaredatei, GitHub-Update, Import, Export und Backup auf dem Gerät](Doc/tools-de.png)
+
+</details>
+
+### Einstellungen
+
+| Bereich | Was du hier einrichtest |
+| --- | --- |
+| Allgemein | Sprache, NTP-Server und Zeitzone |
+| Netzwerk | WLAN, Hostname, IP-Konfiguration und Ethernet (W5500) |
+| Integrationen | MQTT, Home Assistant und Pushover |
+| Gerät | Anlagenname und GPIOs für Modem, LEDs und W5500 |
+| Zugriff & Wartung | WebUI-Anmeldung, separates Servicepasswort für Arduino OTA und Absturzdiagnose |
+
+Das Beispiel zeigt RX auf GPIO 16 und TX auf GPIO 17. Richte dich nach den [Pins deines Boards](Doc/hardware_DE.md). Mit `-1` bleibt ein Pin unbelegt. Der ESP32 speichert Änderungen automatisch. Neue GPIO-Zuweisungen übernimmt er beim Neustart.
+
+<details>
+<summary>Einstellungen für Gerät und GPIOs anzeigen</summary>
+
+![GPIO-Zuweisung für das KESSEL-Modem, Status-LEDs und den optionalen W5500](Doc/settings-de.png)
+
+</details>
+
+### Hilfe
+
+Die Hilfe enthält Hinweise zu Anschluss, Funktionstest und Home Assistant sowie Links zu den Originalanleitungen. Unter **Message-IDs** kannst du die Kategorie eingrenzen oder nach Code und Meldungstext suchen. `74`, `074`, `E:074` und `Rückstau` führen zum Eintrag „Rückstau erkannt“. Die Tabelle umfasst mehrere KESSEL-Steuerungen.
+
+<details>
+<summary>Suche nach E:074 in der Hilfe anzeigen</summary>
+
+![Suchergebnis für E:074 in der Kategorie Rückstau und Klappe](Doc/help-de.png)
 
 </details>
 
@@ -277,11 +368,13 @@ Bei **100 SMS** ersetzt die nächste Meldung zuerst den ältesten ersetzbaren Ei
 
 Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der WebUI fragt der Browser das neueste öffentliche Release direkt bei GitHub ab und speichert das Ergebnis sechs Stunden lokal. **Erneut prüfen** aktualisiert es sofort. Der bernsteinfarbene Punkt erscheint nur bei einer neueren Version. **Zu den Update-Tools** öffnet die Tools-Seite. Die Installation startest du dort selbst.
 
-Unter **Tools** kannst du `config.json` exportieren und importieren oder eine Sicherung direkt auf dem Gerät anlegen und wiederherstellen. Bewahre die Datei vertraulich auf. Die gespeicherten KESSEL-Meldungen liegen getrennt von der Konfiguration.
+Unter **Tools → Konfiguration** exportierst und importierst du die aktuellen Einstellungen als `config.json`. **Backup erstellen** legt zusätzlich `config_backup.json` direkt auf dem ESP32 ab. **Backup wiederherstellen** ersetzt die aktuellen Einstellungen und startet den ESP32 neu. Bewahre beide Dateien vertraulich auf. Den Meldungsverlauf sicherst du separat unter [Meldungen → CSV herunterladen](#meldungen).
 
-**Von GitHub** · Wähle **Tools → Von GitHub → GitHub-Version prüfen**. Der ESP braucht dafür selbst Internetzugang. Er bietet die Installation nur an, wenn das neueste öffentliche Release eine andere Version und die passende OTA-Datei für seinen Chip enthält. Eine ältere Version ist als solche gekennzeichnet. Bestätige zuerst die Installation und nach dem erfolgreichen Download und Schreiben den Neustart. Lass den ESP während des Updates am Strom.
+**Von GitHub** – Wähle **Tools → Von GitHub → GitHub-Version prüfen**. Für diese Prüfung braucht der ESP32 selbst Internetzugang. Er bietet die Installation an, wenn das neueste öffentliche Release eine andere Version und die passende OTA-Datei für seinen Chip enthält. Eine ältere Version ist als solche gekennzeichnet. Bestätige die Installation und nach dem erfolgreichen Schreiben den Neustart.
 
-**Lokale Datei** · Wähle unter **Tools** die zu deinem Boardprofil passende Datei `*_ota_*.bin` aus den [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) oder dem lokalen Ordner `release/`. Alternativ kannst du `.pio/build/<Profil>/firmware.bin` verwenden. Die Datei `*_flash_*.bin` ist für die Erstinstallation per USB vorgesehen.
+**Lokale Datei** – Wähle unter **Tools → Lokale Datei** das zu deinem Boardprofil passende `*_ota_*.bin` aus den [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) oder dem lokalen Ordner `release/`. Ein Beispiel für den ESP32-C3 ist `esp32c3_kessel_telecontrol_ota_v0.1.0.bin`. Alternativ kannst du `.pio/build/<Profil>/firmware.bin` verwenden. Wähle **Datei installieren**. Die Datei `*_flash_*.bin` ist für die Erstinstallation per USB vorgesehen.
+
+Lass den ESP32 während des Updates am Strom. Prüfe nach dem Neustart unter **System** die installierte Version und im **Dashboard** den nächsten AT-Kontakt.
 
 Bei älteren Konfigurationen ohne `kessel.name` übernimmt die Firmware die neuen Standardwerte für Hostname und MQTT-Basistopic, wenn noch die Vorgaben von ESP-Kessel-FKA eingetragen sind. Eigene Namen, individuelle Topics und lokale Quittierungen bleiben erhalten.
 
@@ -293,6 +386,7 @@ Bei älteren Konfigurationen ohne `kessel.name` übernimmt die Firmware die neue
 | **Warte auf AT-Dialog** | Der ESP32 wartet nach dem Start auf den ersten AT-Befehl der Comfort. |
 | **Modem-Timeout** | Seit drei Minuten gab es keinen AT-Kontakt. Prüfe Modemtyp, Anschluss und Signalrichtung. Beim nächsten Kontakt wechselt die Anzeige wieder auf **Modem aktiv**. |
 | **Modem aktiv**, aber keine SMS | Prüfe SMS-Ziel und Meldungsarten an der Comfort. Unter **System** siehst du, ob der Meldungsspeicher verfügbar ist. |
+| `+CMS ERROR: 500` | Prüfe im [Logbuch](#logbuch) bei **Debug** den Grund in der `RX`-Zeile. Bei `SMS store failed` prüfe den Speicher unter **System → KESSEL-Modem** und bei **Voll** die offenen Alarme. Auch `SMS empty`, `SMS invalid` und `SMS timeout` führen zu diesem Fehler. |
 | **An der Comfort quittieren** fehlt | Prüfe, ob in der aktuellen Modemsitzung eine Alarm-SMS mit Stationsname und gültigem Ziel eingegangen ist. |
 | Meldungen erscheinen lokal, aber nicht auf dem Smartphone | Prüfe Netzwerk, Uhrzeit, Pushover-Zugangsdaten und Filter. |
 

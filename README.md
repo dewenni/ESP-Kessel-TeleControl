@@ -5,7 +5,7 @@
 
 **Receive KESSEL messages on an ESP32 and view them in your browser**
 
-[🇩🇪 Deutsche Anleitung](README_DE.md) · [Getting started](#getting-started) · [MQTT](#mqtt) · [Home Assistant](#home-assistant) · [Pushover](#pushover)
+[🇩🇪 Deutsche Anleitung](README_DE.md) · [WebUI demo](https://dewenni.github.io/ESP-Kessel-TeleControl/) · [Getting started](#getting-started) · [MQTT](#mqtt) · [Home Assistant](#home-assistant) · [Pushover](#pushover)
 
 </div>
 
@@ -38,14 +38,14 @@ The ESP32 emulates the TeleControl modem on the **MODEM port** of a KESSEL Comfo
 
 Enable **Pushover** to receive notifications on your phone while you are away. Use **MQTT** to integrate the messages into your home automation system or keep a longer history.
 
-![Dashboard showing two unacknowledged alarms and an acknowledged backwater alarm with a clearance time](Doc/dashboard-en.png)
+![Dashboard showing operating data, modem status and three alarms with the All filter selected](Doc/dashboard-en.png)
 
-*Sample data with the All filter selected. The power failure and motor fault still need local acknowledgement. The controller reported that yesterday’s backwater event ended.*
+*WebUI demo with the All filter selected. The controller has yet to report the end of the latest backwater event. Both the power outage and the earlier backwater event have a local acknowledgement and a clearance from the controller.*
 
 <details>
 <summary>Mobile view with the same sample data</summary>
 
-<img src="Doc/mobile-en.png" width="320" alt="Mobile dashboard with alarm timeline and latest SMS">
+<img src="Doc/mobile-en.png" width="320" alt="Mobile dashboard with operating data, alarms and the latest SMS">
 
 </details>
 
@@ -55,6 +55,8 @@ Enable **Pushover** to receive notifications on your phone while you are away. U
 - [Hardware and wiring](#hardware-and-wiring)
 - [Getting started](#getting-started)
 - [WebUI](#webui)
+  - [Dashboard](#dashboard) · [Messages](#messages) · [System](#system) · [Logger](#logger)
+  - [Tools](#tools) · [Settings](#settings) · [Help](#help)
 - [Acknowledging alarms](#acknowledging-alarms)
 - [MQTT](#mqtt), [Home Assistant](#home-assistant) and [Pushover](#pushover)
 - [Updates and backups](#updates-and-backups)
@@ -66,7 +68,7 @@ KESSEL offers the [TeleControl modem 28792](https://www.kessel.de/produkte/artik
 
 | Controller | Status |
 | --- | --- |
-| Staufix FKA Comfort, 230 V | AT communication, SMS reception and buzzer acknowledgement (`201`) verified with the modem software over USB-to-RS232. Fault acknowledgement (`202`) and continuous operation on the ESP32 remain unverified. |
+| Staufix FKA Comfort, 230 V | Bench tests confirmed AT communication and SMS reception on the ESP32-WROOM and ESP32-C3. A reply SMS silenced the buzzer (`201`) on the WROOM setup. Fault acknowledgement (`202`) and continuous operation remain unverified. |
 | Other Comfort controllers with TeleControl | Compatibility may vary by model and firmware version. No other models have been verified. |
 | Connect Pro with LTE module 72300 | Uses a different interface and is unsupported. |
 
@@ -76,15 +78,27 @@ KESSEL offers the [TeleControl modem 28792](https://www.kessel.de/produkte/artik
 ## Hardware and wiring
 
 - **ESP32** (4 MB flash), **ESP32-S3** (8 MB) or **ESP32-C3** (4 MB) with USB power
-- **MAX3232 module** rated for 3.3 V and 115200 baud, such as the **HW-027** shown below
+- **MAX3232 module** rated for 3.3 V and 115200 baud, such as the **HW-027**
 - Three wires to the controller (**TxD, RxD, GND**) and four to the ESP32 (**TX, RX, 3V3, GND**)
 - Wi-Fi or an optional **W5500** Ethernet module
 
-<img src="Doc/max3232-hw-027.png" alt="HW-027 between KESSEL MODEM and ESP32, capacitor side up" width="500">
-
 **[Wiring instructions, GPIO examples and schematic](Doc/hardware.md)**
 
-Use the capacitor side shown here. Leave the left positive pad (**NC**) and the Comfort **RS** terminal open. Never connect RS232 directly to ESP32 GPIOs. Only a qualified electrician should work inside the controller.
+> [!WARNING]
+> Only a qualified electrician should work inside the controller. Never connect RS232 directly to ESP32 GPIOs.
+
+<img src="Doc/fka_comfort.jpeg" width="800" alt="Open Staufix FKA Comfort controller with display, orange MODEM terminal and connected module inside the cover">
+
+*Staufix FKA Comfort running firmware 1.7.01. Three wires run from the orange MODEM terminal at the bottom right of the circuit board to the module inside the cover.*
+
+<details>
+<summary>Show the wiring example for the HW-027 MAX3232 module</summary>
+
+<img src="Doc/max3232-hw-027.png" alt="HW-027 between KESSEL MODEM and ESP32, capacitor side up" width="500">
+
+Use the capacitor side of the HW-027 shown here. Leave the left positive pad (**NC**) and the Comfort **RS** terminal open.
+
+</details>
 
 ## Getting started
 
@@ -104,22 +118,28 @@ The firmware includes the WebUI. No separate filesystem upload is required. To b
 
 1. Join the **ESP-Kessel-TeleControl** Wi-Fi network and open [192.168.4.1](http://192.168.4.1/).
 2. Sign in to setup mode with `admin` and `kessel-setup!`.
-3. In **Settings**, configure Wi-Fi or enable Ethernet. For the W5500, enter the SPI, IRQ and reset pins you wired. You can use Ethernet without Wi-Fi credentials.
-4. Under **Settings → Device → GPIO-Settings**, assign RX and TX to the pins you wired. The modem interface starts only with a valid pin pair.
-5. Set up time synchronisation via NTP and enable WebUI login with your own credentials. Anyone with access to the WebUI can request an acknowledgement on the controller.
-6. Save the settings and restart the ESP32. Open the IP address shown by your router. The default hostname is `ESP-Kessel-TeleControl`.
+3. Configure Wi-Fi or enable Ethernet under **Settings → Network**. A W5500 allows you to use Ethernet without Wi-Fi credentials.
+4. Under **Settings → Device → GPIO-Settings**, assign RX and TX to match your [wiring](Doc/hardware.md). For the W5500, also enter the SPI, interrupt and reset pins here.
+5. Configure NTP under **General → Date & time**. Under **Access & maintenance**, enter your own credentials and enable WebUI login. Anyone with access to the WebUI can request an acknowledgement on the controller.
+6. Select **Restart**. The ESP32 saves the settings and applies the pin assignments at startup. Open the IP address shown by your router. The default hostname is `ESP-Kessel-TeleControl`.
+
+**Return to setup mode** – With the ESP32 running, briefly press the reset button five times. Let it start up between presses, keeping each interval under five seconds. The configuration is preserved. Reconnect to the setup Wi-Fi network as in step 1.
 
 ### Configure the Comfort controller
 
 On the controller, open **Settings → Communication** and enter access code `1000`. Choose a unique station name. Enter a phone number including the country code under **Own number**. Select **GSM modem**, enter a number for **SMS destination 1** and enable the message types you want to receive.
 
-The numbers are part of the [Comfort modem configuration](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=6). The ESP32 does not send SMS messages over a cellular network. When the Comfort unit sends AT commands, the dashboard shows **Modem active**. The connection starts at 9600 baud and switches to 115200 baud automatically.
+The numbers are part of the [Comfort modem configuration](https://assets.kessel.de/man/orig/434-033e_2145.pdf#page=6). The ESP32 does not send SMS messages over a cellular network. When the Comfort unit sends AT commands, the dashboard shows **Modem active**. The ESP32 detects the baud rate automatically (9600 or 115200 baud).
+
+**Function test** – Enable **Events** for **SMS destination 1**. On the controller, select **Maintenance → Manual operation → Communication → Test message**. Check **Dashboard → Operating data** for the station name, updated reception time and counters.
 
 ## WebUI
 
-[Open the WebUI demo](https://dewenni.github.io/ESP-Kessel-TeleControl/). Explore operating data, filter alarms and browse messages using sample data. The demo has no connection to a controller. Reload the page to reset your changes.
+[Open the WebUI demo](https://dewenni.github.io/ESP-Kessel-TeleControl/) · [Wokwi simulation](simulation/README.md#english)
 
-The WebUI is available in English and German. To change the language on first boot, open **Einstellungen → Allgemein → Sprache** and select **Englisch**.
+The WebUI screenshots show the demo with sample data. Try filtering alarms, downloading messages as CSV or looking up a code. Device actions such as acknowledgements, deletion and firmware updates are disabled. Use the Wokwi simulation to try the modem dialogue and acknowledgements without hardware.
+
+To switch to English, open **Einstellungen → Allgemein → Sprache** and select **Englisch**. Incoming messages keep the controller’s original language, which is German in the demo.
 
 ### Dashboard
 
@@ -133,25 +153,25 @@ Change the **Installation name** under **Settings → Device** to customise the 
 
 After six minutes, **Mains operation** includes an estimate in steps of 0.1 h. The ESP32 counts from receipt of the report and pauses between power loss (`019`) and restoration (`042`). Messages can arrive after the actual events. Each new report replaces the estimate. After a restart, a modem timeout or a missing report timestamp, only the reported value is shown. The ESP32 stores the latest complete operating report separately across restarts. Even hourly reports take up no space in the event history.
 
-### Messages, System and Logger
+### Messages
 
-| Page | What you will find |
-| --- | --- |
-| **Messages** | One row per event with the reception time, SMS ID, station, code and text. **Alarms only** hides individual informational events. |
-| **System** | Network status, baud rate, serial errors, message storage and the number of messages overwritten since boot while awaiting delivery. |
-| **Logger** | System messages in RAM. Clearing the log leaves stored KESSEL messages intact. |
-| **Help** | Wiring, settings and a searchable message table. Try `72`, `072`, `E:072` or `motor`. |
+Each row shows one event with its reception time, SMS ID, station, code and text. Events from the same SMS share the same timestamp and ID and appear in their original order.
 
-All events from one SMS share the same **SMS ID** and reception time and appear in their original order. If both code and text repeat within one SMS, only the first occurrence appears. For example, two copies of `E:010(Logbuch gelesen)` in one SMS produce one row. Events from separate SMS messages stay separate even when their timestamps match.
+In the demo, SMS `#0043` contains two events. **All messages** shows both `E:074` (backwater detected) and `E:073` (flap closed). Select **Alarms only** to keep just `E:074` from that SMS. The preceding SMS, `#0042`, contains the operating report and appears on the dashboard.
 
-The table flags unknown codes and incomplete messages. Complete operating reports appear under **Dashboard → Operating data**, so SMS IDs in the history can have gaps.
+<details>
+<summary>Show messages, filters, CSV download and deletion</summary>
 
-- **Download CSV** saves the five columns of the filtered list as a UTF-8 file. Select **All messages** first for a full archive.
-- **Delete messages** asks for confirmation before clearing the entire local history, including hidden entries, unacknowledged alarms and their pending deliveries. Operating data and settings are kept. The ESP sends no acknowledgement to the Comfort unit. If another message arrives before deletion, review the updated history and confirm again.
+![Message history with two events from SMS #0043 and six other entries](Doc/messages-en.png)
 
-The ESP32 stores the history in LittleFS. On the first boot after the update, it imports existing SMS messages from NVS and removes the old SMS entries only after writing and verifying the new files. Older firmware cannot read the new history.
+</details>
 
-**AT diagnostics** – In **Logger**, set the level to **Debug** and enable recording. Lines tagged `KESSEL` also appear in the serial monitor at 115200 baud. `RX` comes from the Comfort and `TX` is the ESP’s reply. The leading baud rate refers to the modem port. `Idle probe` indicates automatic baud rate detection. Look for `SMS stored` to confirm that the ESP saved a message. The AT trace omits phone numbers, PINs and SMS content. Restore the previous log level after testing.
+If the same code and text occur twice in one SMS, for example `E:010(Logbuch gelesen)`, the list shows them once. Events from separate messages stay separate even if their timestamps match. The list flags unknown codes and incomplete messages.
+
+- **Download CSV** exports the visible rows as a UTF-8 file. Select **All messages** first to save the entire history. The English interface uses commas as column separators and the German interface uses semicolons.
+- **Delete messages** asks for confirmation before clearing **the entire local history**, even with a filter active. This also removes unacknowledged alarms and pending deliveries for these messages. Operating data and settings are preserved. The ESP32 sends no acknowledgement to the controller. If another message arrives before deletion, review the updated history and confirm again.
+
+The ESP32 stores the history in LittleFS. When upgrading from older firmware, it imports existing SMS messages from NVS and removes the old entries only after writing and verifying the new files. Older firmware cannot read the new history.
 
 <details>
 <summary>Which messages count as alarms?</summary>
@@ -169,6 +189,78 @@ The firmware classifies 77 of the 127 distinct [TeleControl IDs](https://assets.
 | Actuators and E1/E2 expansion units | 251–252, 301–322 |
 
 Other IDs, including unknown ones, remain visible as information. The original code `000` is preserved. Help lists both meanings of `351` from the KESSEL table.
+
+</details>
+
+### System
+
+**KESSEL modem (RS232)** shows the baud rate, bytes sent and received, serial errors and message storage usage. In the demo, six stored SMS messages produce eight rows on the **Messages** page. A separate counter tracks messages overwritten since startup while awaiting delivery.
+
+Check the current Wi-Fi, Ethernet and MQTT connection states when troubleshooting. The last MQTT error remains visible after a successful reconnection. This page also lists the firmware version, uptime, restart reason and free memory.
+
+<details>
+<summary>Show connection status and memory usage</summary>
+
+![System page with Wi-Fi, Ethernet, MQTT, RS232 counters and six of 100 SMS slots in use](Doc/system-en.png)
+
+</details>
+
+### Logger
+
+The logger holds up to 150 system messages in RAM. You can pause recording and change the sort order. Restarting, selecting **Clear** or changing the log level clears the log. Stored KESSEL messages remain available under **Messages**.
+
+<details>
+<summary>Show the connection and SMS logs</summary>
+
+![Logger showing Wi-Fi and MQTT connections and the three most recent SMS IDs](Doc/logger-en.png)
+
+</details>
+
+**AT diagnostics** – Select **Level: Debug** and enable **Recording** before sending a test message. Lines tagged `KESSEL` also appear in the serial monitor at 115200 baud.
+
+- `RX` comes from the controller and `TX` is the ESP32’s reply. The leading baud rate refers to the modem port.
+- `Idle probe` indicates automatic baud rate detection. `SMS stored` confirms that the ESP32 saved a message.
+
+The AT trace omits phone numbers, PINs and SMS content. Copy any log entries you need before restoring the previous log level.
+
+### Tools
+
+Install firmware from a local file or directly from GitHub. Under **Configuration**, you can export settings to a file or keep a backup on the ESP32. See [Updates and backups](#updates-and-backups) for the steps and file names.
+
+<details>
+<summary>Show firmware updates and configuration tools</summary>
+
+![Tools for local and GitHub firmware updates, configuration import and export, and on-device backups](Doc/tools-en.png)
+
+</details>
+
+### Settings
+
+| Section | What you can configure |
+| --- | --- |
+| General | Language, NTP server and time zone |
+| Network | Wi-Fi, hostname, IP settings and Ethernet (W5500) |
+| Integrations | MQTT, Home Assistant and Pushover |
+| Device | Installation name and pin assignments for the modem, LEDs and W5500 |
+| Access & maintenance | WebUI login and a separate service password for Arduino OTA and crash diagnostics |
+
+The example uses GPIO 16 for RX and GPIO 17 for TX. Follow the [pin assignments for your board](Doc/hardware.md). Use `-1` to leave a pin unassigned. The ESP32 saves changes automatically. New pin assignments take effect after a restart.
+
+<details>
+<summary>Show device settings and pin assignments</summary>
+
+![GPIO settings for the KESSEL modem, status LEDs and optional W5500](Doc/settings-en.png)
+
+</details>
+
+### Help
+
+Help covers wiring, the function test and Home Assistant, and links to the original manuals. Under **Message IDs**, filter by category or search by code or message text. Try `74`, `074`, `E:074` or `backwater` to find “Backwater detected”. The table covers multiple KESSEL controllers.
+
+<details>
+<summary>Show the search for E:074 in Help</summary>
+
+![Search result for E:074 in the Backwater and flap category](Doc/help-en.png)
 
 </details>
 
@@ -276,11 +368,13 @@ At **100 SMS messages**, the ESP protects unacknowledged alarms and their matchi
 
 Select the version number to read the release notes. When you open the WebUI, your browser checks GitHub directly for the latest public release and caches the result locally for six hours. **Check again** refreshes it immediately. An amber dot appears only when a newer version is available. **Go to update tools** opens the Tools page, where you can start the installation yourself.
 
-Use **Tools** to export or import `config.json`, or create and restore a backup on the device. Keep the file private. The ESP32 stores KESSEL messages separately from the configuration.
+Use **Tools → Configuration** to export or import the current settings as `config.json`. **Create backup** saves a separate copy on the ESP32 as `config_backup.json`. **Restore backup** replaces the current settings and restarts the ESP32. Keep both files private. Save the message history separately under [Messages → Download CSV](#messages).
 
-**From GitHub** · Select **Tools → From GitHub → Check GitHub version**. The ESP needs internet access to check the latest public release. It offers an installation only if the version differs from the installed one and the release includes the matching OTA image for its chip. Older versions carry a downgrade warning. Confirm the installation, keep the ESP powered and confirm the restart once the firmware has been written.
+**From GitHub** – Select **Tools → From GitHub → Check GitHub version**. The ESP32 itself needs internet access for this check. It offers installation if the latest public release has a different version and includes the matching OTA image for its chip. Older versions carry a downgrade warning. Confirm installation, then confirm the restart once the firmware has been written.
 
-**Local file** · Under **Tools**, select the `*_ota_*.bin` file for your exact board profile from [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) or the local `release/` folder. You can also use `.pio/build/<profile>/firmware.bin`. Reserve `*_flash_*.bin` for initial installation over USB.
+**Local file** – Under **Tools → Local file**, select the `*_ota_*.bin` file for your board profile from [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) or the local `release/` folder. An example for the ESP32-C3 is `esp32c3_kessel_telecontrol_ota_v0.1.0.bin`. You can also use `.pio/build/<profile>/firmware.bin`. Select **Install file**. Reserve `*_flash_*.bin` for initial installation over USB.
+
+Keep the ESP32 powered throughout the update. After the restart, verify the installed version under **System** and check **Dashboard** for the next AT contact.
 
 When an older configuration lacks `kessel.name`, the firmware updates the original ESP-Kessel-FKA default hostname and MQTT base topic. Custom values and local acknowledgements are preserved.
 
@@ -292,6 +386,7 @@ When an older configuration lacks `kessel.name`, the firmware updates the origin
 | **Waiting for AT traffic** | After startup, the ESP32 is waiting for the first AT command from the Comfort unit. |
 | **Modem timeout** | No AT traffic for three minutes. Check the modem type, port and signal direction. The next contact restores **Modem active**. |
 | **Modem active**, but no SMS | Check the SMS destination and enabled message types on the controller. Check storage availability under **System**. |
+| `+CMS ERROR: 500` | Set [Logger](#logger) to **Debug** and check the reason on the `RX` line. For `SMS store failed`, check storage under **System → KESSEL modem**. If it shows **Full**, review outstanding alarms. Other causes include `SMS empty`, `SMS invalid` and `SMS timeout`. |
 | **Acknowledge on Comfort** is missing | Check whether the ESP32 has received an alarm SMS with a station name and valid destination in the current modem session. |
 | Messages appear locally but not on your phone | Check network connectivity, the ESP32 clock, Pushover credentials and the selected filter. |
 
