@@ -19,6 +19,7 @@ public:
   void receive(uint8_t byte, uint32_t now);
   void cyclic(uint32_t now);
   void discardFrame();
+  void resetAck();
   bool requestAck(uint32_t now);
   ComfortAck ackState() const { return ack; }
   const char *ackStation() const { return station; }
@@ -57,7 +58,6 @@ private:
   uint32_t ackSince = 0;
   bool inboxRead = false;
   void observeSms(const char *text, uint32_t now);
-  void resetAck();
   void expireAck(uint32_t now);
   const char *listSms(uint32_t now);
   void finishCommand(uint32_t now);
@@ -82,7 +82,7 @@ bool kesselIsAlarm(const char *id);
 bool kesselKnownCode(const char *id);
 std::string kesselUtf8(std::string_view text);
 
-// Non-owning view of one stored SMS. Never copy or change the NVS record.
+// Non-owning view of one stored SMS. The backing record must outlive the view.
 struct KesselSms {
   explicit KesselSms(const char *raw, uint64_t acknowledged = 0);
   const KesselEvent *begin() const { return events; }

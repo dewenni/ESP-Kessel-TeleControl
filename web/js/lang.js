@@ -271,6 +271,15 @@ const user_translations = {
   kessel_messages: {de: "Meldungen", en: "Messages"},
   kessel_all_messages: {de: "Alle Meldungen", en: "All messages"},
   kessel_only_alarms: {de: "Nur Alarme", en: "Alarms only"},
+  kessel_export: {de: "CSV herunterladen", en: "Download CSV"},
+  kessel_clear: {de: "Meldungen löschen", en: "Delete messages"},
+  kessel_clear_confirm: {
+    de: "Alle gespeicherten Meldungen löschen? Auch ausgeblendete Meldungen, unquittierte Alarme und deren ausstehende Zustellungen werden entfernt. Betriebswerte und Einstellungen bleiben erhalten. Die Comfort wird nicht quittiert.",
+    en: "Delete all stored messages? This includes hidden messages, unacknowledged alarms and their pending deliveries. Operating data and settings are kept. This does not acknowledge the Comfort unit."
+  },
+  kessel_clear_ok: {de: "Meldungsverlauf gelöscht.", en: "Message history deleted."},
+  kessel_clear_failed: {de: "Löschen fehlgeschlagen. Bitte den aktuellen Verlauf prüfen.", en: "Deletion failed. Check the current history."},
+  kessel_clear_unknown: {de: "Keine Rückmeldung. Bitte den Verlauf prüfen.", en: "No response. Check the history."},
   kessel_history_loading: {de: "Meldungen werden geladen …", en: "Loading messages …"},
   kessel_history_unavailable: {de: "Meldungsspeicher nicht verfügbar.", en: "Message storage unavailable."},
   kessel_history_empty: {de: "Keine KESSEL-Meldungen gespeichert.", en: "No KESSEL messages stored."},

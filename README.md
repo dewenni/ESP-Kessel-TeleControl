@@ -125,13 +125,13 @@ The WebUI is available in English and German. To change the language on first bo
 
 The dashboard shows the modem status and operating data at the top. The **Alarms** section opens with **Unacknowledged** selected. Switch to **Acknowledged** or **All** to change the view.
 
-The counters cover every alarm event in the **last 24 stored SMS messages**. One SMS can contain multiple events. The timeline shows the five most recent alarms per status, grouped by the ESP32’s local date. When you confirm an alarm locally, the next older entry takes its place.
+The counters cover all alarms in up to **100 stored SMS messages**. One SMS can contain multiple events. The timeline shows the five most recent alarms per status, grouped by the ESP32’s local date. When you confirm an alarm locally, the next older entry takes its place.
 
 Change the **Installation name** under **Settings → Device** to customise the dashboard title. The station name in the SMS stays the same. The ESP32 uses it to match alarms with clearance messages.
 
 **Operating data** shows the station’s latest complete report with its reception time and SMS ID. On the FKA Comfort, set the status SMS interval under **Settings → Communication → [3.9.10](https://assets.kessel.de/man/orig/016-004_1382.pdf#page=13)**. You can also request the counters manually by sending a test message.
 
-After six minutes, **Mains operation** includes an estimate in steps of 0.1 h. The ESP32 counts from receipt of the report and pauses between power loss (`019`) and restoration (`042`). Messages can arrive after the actual events. Each new report replaces the estimate. After a restart, a modem timeout or a missing report timestamp, only the reported value is shown. On startup, the ESP32 can restore the report from the last 24 SMS messages.
+After six minutes, **Mains operation** includes an estimate in steps of 0.1 h. The ESP32 counts from receipt of the report and pauses between power loss (`019`) and restoration (`042`). Messages can arrive after the actual events. Each new report replaces the estimate. After a restart, a modem timeout or a missing report timestamp, only the reported value is shown. The ESP32 stores the latest complete operating report separately across restarts. Even hourly reports take up no space in the event history.
 
 ### Messages, System and Logger
 
@@ -142,9 +142,14 @@ After six minutes, **Mains operation** includes an estimate in steps of 0.1 h. T
 | **Logger** | System messages in RAM. Clearing the log leaves stored KESSEL messages intact. |
 | **Help** | Wiring, settings and a searchable message table. Try `72`, `072`, `E:072` or `motor`. |
 
-The ESP keeps the last 24 SMS messages across restarts. All events from one SMS share the same **SMS ID** and reception time and appear in their original order. If both code and text repeat within one SMS, only the first occurrence appears. For example, two copies of `E:010(Logbuch gelesen)` in one SMS produce one row. Events from separate SMS messages stay separate even when their timestamps match.
+All events from one SMS share the same **SMS ID** and reception time and appear in their original order. If both code and text repeat within one SMS, only the first occurrence appears. For example, two copies of `E:010(Logbuch gelesen)` in one SMS produce one row. Events from separate SMS messages stay separate even when their timestamps match.
 
-The test message appears as **Operating statistics** with hours on mains power, hours without power, hours of backwater, the number of backwater events and the flap cycle count. The table flags unknown codes and incomplete messages.
+The table flags unknown codes and incomplete messages. Complete operating reports appear under **Dashboard → Operating data**, so SMS IDs in the history can have gaps.
+
+- **Download CSV** saves the five columns of the filtered list as a UTF-8 file. Select **All messages** first for a full archive.
+- **Delete messages** asks for confirmation before clearing the entire local history, including hidden entries, unacknowledged alarms and their pending deliveries. Operating data and settings are kept. The ESP sends no acknowledgement to the Comfort unit. If another message arrives before deletion, review the updated history and confirm again.
+
+The ESP32 stores the history in LittleFS. On the first boot after the update, it imports existing SMS messages from NVS and removes the old SMS entries only after writing and verifying the new files. Older firmware cannot read the new history.
 
 **AT diagnostics** – In **Logger**, set the level to **Debug** and enable recording. Lines tagged `KESSEL` also appear in the serial monitor at 115200 baud. `RX` comes from the Comfort and `TX` is the ESP’s reply. The leading baud rate refers to the modem port. `Idle probe` indicates automatic baud rate detection. Look for `SMS stored` to confirm that the ESP saved a message. The AT trace omits phone numbers, PINs and SMS content. Restore the previous log level after testing.
 
@@ -230,7 +235,7 @@ Unknown codes carry an `unknown` flag on the event. Incomplete messages carry an
 
 | Entities | Meaning |
 | --- | --- |
-| Unacknowledged alarms, unacknowledged alarm | Count of locally unacknowledged alarms in the last 24 SMS messages and a binary sensor indicating whether any remain. |
+| Unacknowledged alarms, unacknowledged alarm | Count of locally unacknowledged alarms in the message history and a binary sensor indicating whether any remain. |
 | Backwater reported, power failure reported | Each follows the most recent matching report from the station in the latest SMS. Codes `074` and `019` set the respective states, while `083` and `042` clear them. Without a station name or matching report, the state is unknown. |
 | Station, last message, last message ID, last received | For multiple codes, the sensors show the final code and its text. The timestamp is unknown if the clock was unset at reception. |
 | Comfort acknowledgement | Tracks the reply SMS. Code `201` confirms only that the buzzer was silenced. Use the WebUI to acknowledge alarms. |
@@ -263,7 +268,9 @@ Each distinct event or operating counter gets its own line. The footer shows the
 
 ### During a network outage
 
-The ESP32 confirms receipt to the Comfort unit only after saving the SMS locally. It retries pending deliveries when connectivity returns, provided the service was enabled at reception, remains enabled and the SMS is still in storage. Once all 24 slots are full, the next message replaces the oldest one, even if delivery is pending. A restart or lost connection can result in duplicate deliveries.
+The ESP32 confirms receipt to the Comfort unit only after saving the SMS locally. It retries pending deliveries when connectivity returns, provided the service was enabled at reception, remains enabled and the SMS is still in storage. A restart or lost connection can result in duplicate deliveries. Each new operating report replaces the previous one even if its delivery is pending.
+
+At **100 SMS messages**, the ESP protects unacknowledged alarms and their matching clearances. It replaces the oldest eligible message with no pending deliveries first, then the oldest eligible message still awaiting delivery. If all slots are protected, **System** shows **Full** and the ESP returns `+CMS ERROR: 500` for new event messages. Review the outstanding alarms and acknowledge them locally as appropriate.
 
 ## Updates and backups
 

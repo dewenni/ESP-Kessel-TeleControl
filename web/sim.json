@@ -29,7 +29,7 @@
     "p09_rs232_tx": 22384,
     "p09_rs232_errors": 0,
     "p09_lost_deliveries": 0,
-    "p09_kessel_storage": "OK"
+    "p09_kessel_storage": "OK · 6 / 100 SMS"
   },
   "statistics": {
     "sequence": 42,
@@ -58,12 +58,6 @@
           "text": "Klappe geschlossen"
         }
       ]
-    },
-    {
-      "sequence": 42,
-      "time": "2026-12-29 18:02:06",
-      "statistics": true,
-      "text": "Netz 01284.4h Netzausf. 00003.2h R.stau 0000.6h R.Stau 0004x Klappe 0028x"
     },
     {
       "sequence": 41,

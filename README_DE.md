@@ -126,13 +126,13 @@ Die WebUI ist auf Deutsch und Englisch verfügbar. Die Sprache wählst du unter 
 
 Oben im Dashboard stehen der Modemstatus und die Betriebswerte. Unter **Alarme** ist zunächst **Unquittiert** ausgewählt. Über **Quittiert** und **Alle** kannst du die Ansicht wechseln.
 
-Die Zähler berücksichtigen alle Alarmereignisse der letzten **24 gespeicherten SMS**. Eine SMS kann mehrere Ereignisse enthalten. Pro Status siehst du die fünf neuesten Alarme, gruppiert nach dem lokalen Datum des ESP32. Sobald du einen Alarm lokal bestätigst, rückt der nächste ältere nach.
+Die Zähler berücksichtigen alle Alarme aus bis zu **100 gespeicherten SMS**. Eine SMS kann mehrere Ereignisse enthalten. Pro Status siehst du die fünf neuesten Alarme, gruppiert nach dem lokalen Datum des ESP32. Sobald du einen Alarm lokal bestätigst, rückt der nächste ältere nach.
 
 Den **Anlagennamen** im Dashboard kannst du unter **Einstellungen → Gerät** ändern. Der Stationsname in den SMS bleibt erhalten. Der ESP32 verwendet ihn zur Zuordnung von Entwarnungen.
 
 Die **Betriebswerte** zeigen die letzte vollständige Statistik der Station mit Empfangszeit und SMS-ID. Das Intervall für Status-SMS wählst du bei der FKA Comfort unter **Einstellungen → Kommunikation → [3.9.10](https://assets.kessel.de/man/orig/016-004_1382.pdf#page=13)**. Mit der Testnachricht kannst du die Werte auch manuell anfordern.
 
-Beim **Netzbetrieb** erscheint nach sechs Minuten ein Schätzwert in Schritten von 0,1 h. Der ESP32 zählt ab Empfang der Statistik und pausiert zwischen Netzausfall (`019`) und Netzwiederkehr (`042`). Die Empfangszeiten können von den Ereigniszeiten abweichen. Eine neue Statistik ersetzt die Schätzung. Nach einem Neustart, einem Modem-Timeout oder bei fehlender Empfangszeit bleibt nur der gemeldete Stand sichtbar. Nach dem Start kann der ESP32 ihn aus den letzten 24 SMS wiederherstellen.
+Beim **Netzbetrieb** erscheint nach sechs Minuten ein Schätzwert in Schritten von 0,1 h. Der ESP32 zählt ab Empfang der Statistik und pausiert zwischen Netzausfall (`019`) und Netzwiederkehr (`042`). Die Empfangszeiten können von den Ereigniszeiten abweichen. Eine neue Statistik ersetzt die Schätzung. Nach einem Neustart, einem Modem-Timeout oder bei fehlender Empfangszeit bleibt nur der gemeldete Stand sichtbar. Der ESP32 speichert die letzte vollständige Betriebsstatistik separat. Auch stündliche Berichte belegen damit keinen Platz im Meldungsverlauf.
 
 ### Meldungen, System und Logbuch
 
@@ -143,9 +143,14 @@ Beim **Netzbetrieb** erscheint nach sechs Minuten ein Schätzwert in Schritten v
 | **Logbuch** | Laufende Systemmeldungen im RAM. Beim Leeren bleiben die gespeicherten KESSEL-SMS erhalten. |
 | **Hilfe** | Anschluss, Einstellungen und durchsuchbare Meldungstabelle. Suche zum Beispiel nach `72`, `072`, `E:072` oder `Motorfehler`. |
 
-Der ESP behält die letzten 24 SMS auch nach einem Neustart. Alle Ereignisse einer SMS tragen dieselbe **SMS-ID** und Empfangszeit. Die Reihenfolge innerhalb der SMS bleibt erhalten. Bei identischem Code und Text erscheint nur der erste Eintrag. So steht `E:010(Logbuch gelesen)` auch bei doppelter Übermittlung innerhalb einer SMS nur einmal in der Liste. Nachrichten mit verschiedenen SMS-IDs bleiben getrennt, selbst wenn ihre Empfangszeit übereinstimmt.
+Alle Ereignisse einer SMS tragen dieselbe **SMS-ID** und Empfangszeit. Die Reihenfolge innerhalb der SMS bleibt erhalten. Bei identischem Code und Text erscheint nur der erste Eintrag. So steht `E:010(Logbuch gelesen)` auch bei doppelter Übermittlung innerhalb einer SMS nur einmal in der Liste. Nachrichten mit verschiedenen SMS-IDs bleiben getrennt, selbst wenn ihre Empfangszeit übereinstimmt.
 
-Die Testnachricht erscheint als **Betriebsstatistik** mit Stunden für Netzbetrieb, Netzausfall und Rückstau sowie der Anzahl der Rückstauereignisse und Klappenzyklen. Unbekannte Codes und unvollständige SMS sind gekennzeichnet.
+Die Liste kennzeichnet unbekannte Codes und unvollständige SMS. Vollständige Betriebsberichte siehst du unter **Dashboard → Betriebswerte**. Deshalb kann es Lücken bei den SMS-IDs geben.
+
+- **CSV herunterladen** exportiert die fünf Spalten der gefilterten Liste als UTF-8-Datei. Für ein vollständiges Archiv wählst du vorher **Alle Meldungen**.
+- **Meldungen löschen** leert nach Bestätigung den gesamten lokalen Verlauf, einschließlich ausgeblendeter Einträge, unquittierter Alarme und ihrer noch ausstehenden Zustellungen. Betriebswerte und Einstellungen bleiben erhalten. Die Comfort erhält keine Quittierung. Trifft vor dem Löschen eine neue Meldung ein, musst du den aktualisierten Verlauf erneut bestätigen.
+
+Der ESP32 speichert den Verlauf in LittleFS. Beim ersten Start nach dem Update übernimmt er die bisherigen SMS aus dem NVS und entfernt die alten SMS-Einträge erst nach erfolgreichem Speichern und Prüfen. Ältere Firmware kann den neuen Verlauf nicht lesen.
 
 **AT-Diagnose** – Wähle im **Logbuch** die Stufe **Debug** und aktiviere die Aufzeichnung. Zeilen mit `KESSEL` erscheinen auch im seriellen Monitor bei 115200 Baud. `RX` kommt von der Comfort, `TX` ist die Antwort des ESP. Die vorangestellte Baudrate gilt für die Modemschnittstelle. `Idle probe` zeigt die automatische Baudratensuche an. Erst `SMS stored` bestätigt das Speichern einer Meldung. Die AT-Diagnose blendet Rufnummern, PINs und SMS-Inhalte aus. Stelle nach der Prüfung den vorherigen Log-Level wieder ein.
 
@@ -231,7 +236,7 @@ Bei unbekannten Codes steht `unknown` am Ereignis, bei unvollständigen Daten `i
 
 | Entitäten | Bedeutung |
 | --- | --- |
-| Unquittierte Alarme, Alarm unquittiert | Anzahl der lokal unquittierten Alarme in den letzten 24 SMS und ein Signal, sobald mindestens einer vorliegt. |
+| Unquittierte Alarme, Alarm unquittiert | Anzahl der lokal unquittierten Alarme im Meldungsverlauf und ein Signal, sobald mindestens einer vorliegt. |
 | Rückstau gemeldet, Netzausfall gemeldet | Für die Station der letzten SMS gilt jeweils die jüngste gespeicherte Meldung. `074` und `019` setzen den Zustand, `083` und `042` heben ihn auf. Ohne Stationsnamen oder passenden Eintrag bleibt er unbekannt. |
 | Station, letzte Meldung, Meldungs-ID, Empfangszeit | Bei mehreren Codes zeigt der Sensor den letzten Code mit seinem Text. Ohne gültige Uhrzeit bleibt die Empfangszeit unbekannt. |
 | Quittierungsstatus der Comfort | Status der Antwort-SMS. `201` bestätigt nur den Alarmton. Zum Quittieren die WebUI öffnen. |
@@ -264,7 +269,9 @@ Jede unterschiedliche Meldung und jeder Zähler der Betriebsstatistik erhält ei
 
 ### Bei einem Netzwerkausfall
 
-Der ESP32 bestätigt der Comfort eine SMS erst nach dem lokalen Speichern. Für die beim Empfang aktivierten Dienste versucht er die ausstehende Zustellung nach der Wiederverbindung erneut, solange der Dienst aktiv und die SMS gespeichert ist. Sind alle 24 Plätze belegt, überschreibt die nächste SMS den ältesten Eintrag, auch wenn dessen Versand noch aussteht. Nach einem Verbindungsabbruch oder Neustart sind doppelte Zustellungen möglich.
+Der ESP32 bestätigt der Comfort eine SMS erst nach dem lokalen Speichern. Für die beim Empfang aktivierten Dienste versucht er die ausstehende Zustellung nach der Wiederverbindung erneut, solange der Dienst aktiv und die SMS gespeichert ist. Nach einem Verbindungsabbruch oder Neustart sind doppelte Zustellungen möglich. Ein neuer Betriebsbericht ersetzt den vorherigen auch bei ausstehendem Versand.
+
+Bei **100 SMS** ersetzt die nächste Meldung zuerst den ältesten ersetzbaren Eintrag ohne ausstehenden Versand, sonst den ältesten ersetzbaren mit ausstehendem Versand. Der ESP schützt unquittierte Alarme und zugehörige Entwarnungen. Sind alle Plätze geschützt, zeigt **System** den Speicher als **Voll** an. Die Comfort erhält für neue Ereignis-SMS `+CMS ERROR: 500`. Prüfe dann die offenen Alarme und quittiere sie bei Bedarf lokal.
 
 ## Updates und Sicherung
 

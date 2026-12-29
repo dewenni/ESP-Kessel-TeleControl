@@ -363,6 +363,12 @@
   #p08_history_table tr { grid-template-columns: auto 1fr auto; }
   #p08_history_table td:nth-child(3) { grid-column: 1 / -1; max-width: none; }
 }
-.kessel-history-filter { max-width: 13rem; }
+.kessel-history-toolbar { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); }
+.kessel-history-toolbar .tools-actions { gap: 1rem; }
+@container (max-width: 580px) {
+  .kessel-history-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .kessel-history-toolbar .tools-actions { gap: 0.6rem; }
+  .kessel-history-toolbar button { flex: 1 1 auto; }
+}
 #p08_history > p { margin: 0; }
 .tools-firmware .tools-update-methods { grid-template-columns: minmax(0, 1fr); }

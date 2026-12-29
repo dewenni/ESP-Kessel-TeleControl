@@ -21,14 +21,21 @@ void receivedTime(JsonObject entry, time_t time, const char *field = "time") {
   if (strftime(value, sizeof(value), "%Y-%m-%d %H:%M:%S", &local)) entry[field] = value;
 }
 
+uint32_t latestHistoryId() {
+  const size_t count = kesselHistorySize();
+  return count ? kesselHistoryAt(count - 1)->sequence : 0;
+}
+
 void updateKesselMessages() {
   const uint32_t latest = kesselLatestSequence();
   JsonDocument doc;
   doc["type"] = "kesselMessages";
+  doc["historyId"] = latestHistoryId();
+  doc["canClear"] = !setupMode && kesselStorageAvailable() && kesselModem().ackState() != ComfortAck::Queued;
   if (const auto *record = kesselRecord(latest)) {
     JsonObject last = doc["last"].to<JsonObject>();
     last["sequence"] = record->sequence;
-    const KesselSms sms(record->text);
+    const KesselSms sms(record->text.get());
     last["text"] = sms.summary(config.lang == 0);
     last["station"] = kesselUtf8(sms.station);
     receivedTime(last, record->receivedAt);
@@ -53,13 +60,11 @@ void updateKesselMessages() {
   doc["comfortStation"] = kesselUtf8(modem.ackStation());
   doc["canRequestAck"] = modem.canRequestAck() && !setupMode;
   JsonArray alarms = doc["alarms"].to<JsonArray>();
-  const uint32_t count = latest < KESSEL_RECORD_LIMIT ? latest : KESSEL_RECORD_LIMIT;
   for (bool acknowledged : {false, true}) {
     KesselRecentAlarms recent;
-    for (uint32_t remaining = count; remaining > 0; --remaining) {
-      if (const auto *record = kesselRecord(latest - remaining + 1)) {
-        recent.add(record->text, record->sequence, record->acknowledged, acknowledged);
-      }
+    for (size_t i = 0; i < kesselHistorySize(); ++i) {
+      const auto *record = kesselHistoryAt(i);
+      recent.add(record->text.get(), record->sequence, record->acknowledged, acknowledged);
     }
     doc[acknowledged ? "acknowledged" : "unacknowledged"] = recent.total;
     for (size_t i = recent.count; i > 0; --i) {
@@ -220,7 +225,10 @@ void updateSystemInfoElements(bool initial = false) {
   webUI.addJson(jsonDoc, "p09_rs232_tx", kesselTxBytes());
   webUI.addJson(jsonDoc, "p09_rs232_errors", modem.errors());
   webUI.addJson(jsonDoc, "p09_lost_deliveries", kesselLostDeliveries());
-  webUI.addJson(jsonDoc, "p09_kessel_storage", kesselStorageAvailable() ? WEB_TXT::OK[config.lang] : WEB_TXT::ERROR[config.lang]);
+  const char *statusText = !kesselStorageAvailable() || kesselStorageWriteError() ? WEB_TXT::ERROR[config.lang] :
+                           kesselStorageFull() ? (config.lang == 0 ? "Voll" : "Full") : WEB_TXT::OK[config.lang];
+  snprintf(tmpMessage, sizeof(tmpMessage), "%s · %u / %u SMS", statusText, unsigned(kesselHistorySize()), unsigned(KESSEL_RECORD_LIMIT));
+  webUI.addJson(jsonDoc, "p09_kessel_storage", tmpMessage);
   webUI.addJson(jsonDoc, "p12_pushover_status", pushoverStatus());
 
   webUI.wsUpdateWebJSON(jsonDoc);
@@ -274,14 +282,27 @@ void webAcknowledgeAlarm(uint32_t clientId, const char *value) {
   updateKesselMessages();
 }
 
+void webClearKesselHistory(uint32_t clientId, const char *value) {
+  JsonDocument request;
+  const bool cleared = !setupMode && !EspSysUtil::OTA::getInstance().isActive() &&
+      !deserializeJson(request, value) && request["confirm"].is<bool>() && request["confirm"].as<bool>() &&
+      request["historyId"].is<uint32_t>() && kesselClearHistory(request["historyId"].as<uint32_t>());
+  JsonDocument reply;
+  reply["type"] = "kesselHistoryCleared";
+  reply["success"] = cleared;
+  webUI.wsSendClient(clientId, reply);
+  if (cleared) updateKesselMessages();
+}
+
 void webReadKesselHistory(uint32_t clientId, const char *value) {
   JsonDocument request;
   if (deserializeJson(request, value) || !request["request"].is<uint32_t>() || !request["before"].is<uint32_t>()) return;
 
-  const uint32_t latest = kesselLatestSequence();
-  const uint32_t oldest = latest >= KESSEL_RECORD_LIMIT ? latest - KESSEL_RECORD_LIMIT + 1 : 1;
+  const uint32_t latest = latestHistoryId();
   const uint32_t before = request["before"];
-  uint32_t sequence = before && before <= latest ? before - 1 : latest;
+  size_t remaining = kesselHistorySize();
+  while (remaining && before && kesselHistoryAt(remaining - 1)->sequence >= before) --remaining;
+  uint32_t cursor = 0;
 
   JsonDocument reply;
   reply["type"] = "kesselHistory";
@@ -291,12 +312,13 @@ void webReadKesselHistory(uint32_t clientId, const char *value) {
   JsonArray entries = reply["entries"].to<JsonArray>();
   size_t rows = 0;
   // Page by whole SMS, even when one message contains many events.
-  for (uint32_t count = 0; count < historyBatchSize && sequence >= oldest; ++count, --sequence) {
-    const auto *record = kesselRecord(sequence);
-    if (!record) continue;
-    const KesselSms sms(record->text);
+  for (uint32_t count = 0; count < historyBatchSize && remaining; ++count) {
+    const auto *record = kesselHistoryAt(remaining - 1);
+    const KesselSms sms(record->text.get());
     const size_t messageRows = sms.count ? sms.count : 1;
     if (rows && rows + messageRows > 16) break;
+    --remaining;
+    cursor = record->sequence;
     rows += messageRows;
     JsonObject entry = entries.add<JsonObject>();
     entry["sequence"] = record->sequence;
@@ -304,7 +326,6 @@ void webReadKesselHistory(uint32_t clientId, const char *value) {
     receivedTime(entry, record->receivedAt);
     if (sms.incomplete) entry["incomplete"] = true;
     if (!sms.count) {
-      if (sms.statistics()) entry["statistics"] = true;
       entry["text"] = sms.summary(config.lang == 0);
       continue;
     }
@@ -317,7 +338,7 @@ void webReadKesselHistory(uint32_t clientId, const char *value) {
       if (!kesselKnownCode(event.id)) item["unknown"] = true;
     }
   }
-  reply["next"] = sequence >= oldest ? sequence + 1 : 0;
+  reply["next"] = remaining ? cursor : 0;
   webUI.wsSendClient(clientId, reply);
 }
 

@@ -34,7 +34,8 @@ void sms(const char *text) {
   record = {};
   record.sequence = latest;
   record.receivedAt = 1798271531;
-  strcpy(record.text, text);
+  record.text.reset(new char[strlen(text) + 1]);
+  strcpy(record.text.get(), text);
   cycle();
 }
 
@@ -53,6 +54,12 @@ bool kesselUartActive() { return true; }
 bool kesselStorageAvailable() { return storage; }
 const KesselRecord *kesselRecord(uint32_t s) {
   return s && s <= latest && latest - s < KESSEL_RECORD_LIMIT ? &records[(s - 1) % KESSEL_RECORD_LIMIT] : nullptr;
+}
+size_t kesselHistorySize() { return latest < KESSEL_RECORD_LIMIT ? latest : KESSEL_RECORD_LIMIT; }
+const KesselRecord *kesselHistoryAt(size_t i) { return kesselRecord(latest - kesselHistorySize() + i + 1); }
+const KesselRecord *kesselNextRecord(uint32_t s) {
+  for (size_t i = 0; i < kesselHistorySize(); ++i) if (kesselHistoryAt(i)->sequence > s) return kesselHistoryAt(i);
+  return nullptr;
 }
 const KesselRecord *kesselNextPending(KesselDelivery) { return kesselRecord(pending); }
 bool kesselMarkDelivered(uint32_t sequence, KesselDelivery delivery) {

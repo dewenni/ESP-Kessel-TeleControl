@@ -53,9 +53,9 @@ void mqttCustomCyclic() {
   doc["sequence"] = record->sequence;
   if (record->receivedAt) doc["received_at"] = record->receivedAt;
   else doc["received_at"] = nullptr;
-  const KesselSms sms(record->text);
+  const KesselSms sms(record->text.get());
   // Preserve the established raw field, including unparsed fragments.
-  doc["text"] = record->text;
+  doc["text"] = record->text.get();
   doc["station"] = kesselUtf8(sms.station);
   if (sms.incomplete) doc["incomplete"] = true;
   if (sms.statistics()) {

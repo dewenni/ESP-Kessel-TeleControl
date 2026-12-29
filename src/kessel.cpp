@@ -3,57 +3,29 @@
 #include <driver/uart.h>
 #include <esp_timer.h>
 #include <kessel.h>
-#include <nvs.h>
+#include <kesselStorage.h>
 
 namespace {
 constexpr char tag[] = "KESSEL";
 constexpr uart_port_t port = UART_NUM_1;
 constexpr time_t clockMinimum = 1704067200; // 2024-01-01 UTC
-nvs_handle_t storage;
-bool storageOpen = false;
+KesselStorage storage;
 bool uartActive = false;
 QueueHandle_t uartEvents;
-KesselRecord records[KESSEL_RECORD_LIMIT]{};
 KesselOperatingData operatingData;
-uint32_t lastSequence = 0;
 uint32_t ackRevision = 0;
-uint32_t rxBytes = 0, txBytes = 0, lostDeliveries = 0;
-
-size_t slot(uint32_t sequence) { return (sequence - 1) % KESSEL_RECORD_LIMIT; }
-
-bool writeRecord(size_t index, const KesselRecord &record) {
-  if (!storageOpen) return false;
-  char key[12];
-  snprintf(key, sizeof(key), "sms%02u", static_cast<unsigned>(index));
-  esp_err_t result = nvs_set_blob(storage, key, &record, sizeof(record));
-  if (result == ESP_OK) result = nvs_commit(storage);
-  if (result == ESP_OK) return true;
-  ESP_LOGE(tag, "SMS storage failed: %s", esp_err_to_name(result));
-  return false;
-}
+uint32_t rxBytes = 0, txBytes = 0;
 
 bool storeSms(const char *text) {
-  KesselRecord record{};
-  record.sequence = lastSequence + 1;
-  if (!record.sequence) return false;
   const time_t now = time(nullptr);
-  if (now >= clockMinimum && static_cast<uint64_t>(now) <= UINT32_MAX) record.receivedAt = now;
-  snprintf(record.text, sizeof(record.text), "%s", text);
-  if (config.mqtt.enable) record.pending |= KESSEL_MQTT;
-
-  if (config.pushover.enable && (config.pushover.filter != 0 || kesselHasAlarm(text))) {
-    record.pending |= KESSEL_PUSHOVER;
+  const uint32_t timestamp = now >= clockMinimum && static_cast<uint64_t>(now) <= UINT32_MAX ? now : 0;
+  uint8_t pending = config.mqtt.enable ? KESSEL_MQTT : 0;
+  if (config.pushover.enable && (config.pushover.filter != 0 || kesselHasAlarm(text))) pending |= KESSEL_PUSHOVER;
+  if (!storage.store(text, timestamp, pending)) {
+    ESP_LOGE(tag, "SMS storage failed: %s", storage.blocked() && !storage.writeError() ? "no replaceable SMS slots" : "LittleFS");
+    return false;
   }
-
-  const size_t index = slot(record.sequence);
-  if (!writeRecord(index, record)) return false;
-  if (records[index].pending) {
-    ++lostDeliveries;
-    ESP_LOGW(tag, "Undelivered SMS #%lu replaced in the event log", static_cast<unsigned long>(records[index].sequence));
-  }
-  records[index] = record;
-  lastSequence = record.sequence;
-  operatingData.add(text, lastSequence, record.receivedAt, esp_timer_get_time() / 1000000);
+  operatingData.add(text, storage.latest(), timestamp, esp_timer_get_time() / 1000000);
   return true;
 }
 
@@ -81,35 +53,14 @@ KesselModem modem(reply, changeBaud, storeSms);
 }
 
 void kesselSetup() {
-  storageOpen = nvs_open("kessel", NVS_READWRITE, &storage) == ESP_OK;
-  if (storageOpen) {
-    for (size_t i = 0; i < KESSEL_RECORD_LIMIT; ++i) {
-      char key[12];
-      snprintf(key, sizeof(key), "sms%02u", static_cast<unsigned>(i));
-      KesselRecord record{};
-      size_t length = sizeof(record);
-      const esp_err_t result = nvs_get_blob(storage, key, &record, &length);
-      if (result == ESP_ERR_NVS_NOT_FOUND) continue;
-      // Original NVS records ended after text and three padding bytes.
-      constexpr size_t originalSize = 332;
-      static_assert(offsetof(KesselRecord, acknowledged) >= originalSize);
-      if (result != ESP_OK || (length != sizeof(record) && length != originalSize) ||
-          !record.sequence || slot(record.sequence) != i ||
-          !memchr(record.text, 0, sizeof(record.text))) {
-        ESP_LOGW(tag, "Unreadable SMS record in slot %u", static_cast<unsigned>(i));
-        continue;
-      }
-      records[i] = record;
-      if (record.sequence > lastSequence) lastSequence = record.sequence;
+  if (storage.begin()) {
+    // Restore the last report in sequence with any retained power transitions.
+    for (auto *r = storage.after(0); r; r = storage.after(r->sequence)) {
+      operatingData.add(r->text.get(), r->sequence, r->receivedAt);
     }
-    const uint32_t count = lastSequence < KESSEL_RECORD_LIMIT ? lastSequence : KESSEL_RECORD_LIMIT;
-    for (uint32_t remaining = count; remaining; --remaining) {
-      if (const auto *record = kesselRecord(lastSequence - remaining + 1)) {
-        operatingData.add(record->text, record->sequence, record->receivedAt);
-      }
-    }
+    ESP_LOGI(tag, "LittleFS: %u stored SMS", unsigned(storage.size()));
   } else {
-    ESP_LOGE(tag, "Cannot open persistent SMS storage");
+    ESP_LOGE(tag, "Cannot load KESSEL messages from LittleFS or migrate NVS");
   }
 
   if (config.kessel.rx < 0 || config.kessel.tx < 0) {
@@ -175,55 +126,37 @@ void kesselCyclic() {
 const KesselModem &kesselModem() { return modem; }
 const KesselOperatingData &kesselOperatingData() { return operatingData; }
 bool kesselUartActive() { return uartActive; }
-bool kesselStorageAvailable() { return storageOpen; }
+bool kesselStorageAvailable() { return storage.available(); }
+bool kesselStorageFull() { return storage.blocked(); }
+bool kesselStorageWriteError() { return storage.writeError(); }
 uint32_t kesselRxBytes() { return rxBytes; }
 uint32_t kesselTxBytes() { return txBytes; }
-uint32_t kesselLostDeliveries() { return lostDeliveries; }
-uint32_t kesselLatestSequence() { return lastSequence; }
+uint32_t kesselLostDeliveries() { return storage.lost(); }
+uint32_t kesselLatestSequence() { return storage.latest(); }
 uint32_t kesselAckRevision() { return ackRevision; }
-
-const KesselRecord *kesselRecord(uint32_t sequence) {
-  if (!sequence) return nullptr;
-  const auto &record = records[slot(sequence)];
-  return record.sequence == sequence ? &record : nullptr;
-}
-
-const KesselRecord *kesselNextPending(KesselDelivery destination) {
-  const KesselRecord *oldest = nullptr;
-  for (const auto &record : records) {
-    if (record.sequence && (record.pending & destination) && (!oldest || record.sequence < oldest->sequence)) {
-      oldest = &record;
-    }
-  }
-  return oldest;
-}
+size_t kesselHistorySize() { return storage.size(); }
+const KesselRecord *kesselHistoryAt(size_t index) { return storage.at(index); }
+const KesselRecord *kesselRecord(uint32_t sequence) { return storage.find(sequence); }
+const KesselRecord *kesselNextRecord(uint32_t sequence) { return storage.after(sequence); }
+const KesselRecord *kesselNextPending(KesselDelivery destination) { return storage.nextPending(destination); }
 
 bool kesselMarkDelivered(uint32_t sequence, KesselDelivery destination) {
-  const auto *record = kesselRecord(sequence);
-  if (!record || !(record->pending & destination)) return true;
-  KesselRecord delivered = *record;
-  delivered.pending &= ~destination;
-  const size_t index = slot(sequence);
-  if (!writeRecord(index, delivered)) return false;
-  records[index] = delivered;
-  return true;
+  return storage.delivered(sequence, destination);
 }
 
 bool kesselAcknowledge(uint32_t sequence, uint8_t eventIndex) {
-  const auto *record = kesselRecord(sequence);
-  if (!record) return false;
-  const uint64_t bit = kesselAlarmBit(record->text, eventIndex);
-  if (!bit) return false;
-  if (record->acknowledged & bit) return true;
-  KesselRecord updated = *record;
-  updated.acknowledged |= bit;
-  const size_t index = slot(sequence);
-  if (!writeRecord(index, updated)) return false;
-  records[index] = updated;
+  if (!storage.acknowledge(sequence, eventIndex)) return false;
+  ++ackRevision;
+  return true;
+}
+
+bool kesselClearHistory(uint32_t expectedLastEvent) {
+  if (modem.ackState() == ComfortAck::Queued || !storage.clear(expectedLastEvent)) return false;
+  modem.resetAck();
   ++ackRevision;
   return true;
 }
 
 bool kesselRequestComfortAck(uint32_t sequence) {
-  return uartActive && storageOpen && sequence && sequence == lastSequence && modem.requestAck(millis());
+  return uartActive && storage.available() && sequence && sequence == storage.latest() && modem.requestAck(millis());
 }

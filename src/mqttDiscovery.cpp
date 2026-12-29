@@ -107,16 +107,14 @@ void addHistory(JsonDocument &doc, uint32_t latest) {
   KesselRecentAlarms alarms;
   const char *power = nullptr, *backwater = nullptr;
   const auto *last = kesselRecord(latest);
-  const auto station = last ? kesselStationName(last->text) : std::string_view{};
+  const auto station = last ? kesselStationName(last->text.get()) : std::string_view{};
   KesselEvent lastEvent{};
-  const uint32_t count = latest < KESSEL_RECORD_LIMIT ? latest : KESSEL_RECORD_LIMIT;
-  for (uint32_t left = count; left; --left) {
-    const auto *record = kesselRecord(latest - left + 1);
-    if (!record) continue;
-    alarms.add(record->text, record->sequence, record->acknowledged);
-    const bool sameStation = !station.empty() && kesselStationName(record->text) == station;
+  for (size_t i = 0; i < kesselHistorySize(); ++i) {
+    const auto *record = kesselHistoryAt(i);
+    alarms.add(record->text.get(), record->sequence, record->acknowledged);
+    const bool sameStation = !station.empty() && kesselStationName(record->text.get()) == station;
     // Replay the original transitions for state, including alarm → clear → alarm.
-    const char *cursor = record->text;
+    const char *cursor = record->text.get();
     KesselEvent event;
     while (nextKesselEvent(cursor, event)) {
       if (record == last) lastEvent = event;
@@ -149,7 +147,7 @@ void addHistory(JsonDocument &doc, uint32_t latest) {
     doc["last_id"] = std::string(lastEvent.id);
     doc["last_message"] = sensorText(kesselUtf8(lastEvent.value()));
   } else {
-    doc["last_message"] = sensorText(KesselSms(last->text).summary(config.lang == 0));
+    doc["last_message"] = sensorText(KesselSms(last->text.get()).summary(config.lang == 0));
   }
   if (last->receivedAt) {
     const time_t received = last->receivedAt;
@@ -212,7 +210,7 @@ void publishEvents(const KesselRecord &record) {
   doc["sequence"] = record.sequence;
   if (record.receivedAt) doc["received_at"] = record.receivedAt;
   else doc["received_at"] = nullptr;
-  const KesselSms sms(record.text);
+  const KesselSms sms(record.text.get());
   doc["station"] = kesselUtf8(sms.station);
   if (sms.incomplete) doc["incomplete"] = true;
   for (const auto &event : sms) {
@@ -302,9 +300,12 @@ void mqttDiscoveryCyclic() {
     statePending = true;
   }
 
-  if (latest - lastEventSequence > KESSEL_RECORD_LIMIT) lastEventSequence = latest - KESSEL_RECORD_LIMIT;
+  // Operating reports share the ID sequence but only the latest report survives.
   while (lastEventSequence < latest) {
-    if (const auto *record = kesselRecord(++lastEventSequence)) publishEvents(*record);
+    const auto *record = kesselNextRecord(lastEventSequence);
+    if (!record) { lastEventSequence = latest; break; }
+    lastEventSequence = record->sequence;
+    publishEvents(*record);
   }
   const auto &modem = kesselModem();
   State current{latest, kesselAckRevision(), modem.errors(), kesselLostDeliveries(), modem.ackState(),

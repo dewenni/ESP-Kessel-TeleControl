@@ -32,7 +32,7 @@ uint32_t retryDelay = 0;
 uint32_t delivered = 0;
 
 void formatNotification(const KesselRecord &record, bool german) {
-  const KesselSms sms(record.text);
+  const KesselSms sms(record.text.get());
   const bool alarm = std::any_of(sms.begin(), sms.end(), [](const KesselEvent &event) {
     return kesselIsAlarm(event.id);
   });

@@ -3,13 +3,20 @@
   <header class="page-heading">
     <h1 data-i18n="kessel_messages"></h1>
   </header>
-  <div class="kessel-history-filter">
-    <label for="p08_history_filter" data-i18n="filter"></label>
-    <select id="p08_history_filter" data-ui-local>
-      <option value="all" data-i18n="kessel_all_messages"></option>
-      <option value="alarms" data-i18n="kessel_only_alarms"></option>
-    </select>
+  <div class="log-toolbar kessel-history-toolbar">
+    <div class="kessel-history-filter">
+      <label for="p08_history_filter" data-i18n="filter"></label>
+      <select id="p08_history_filter" data-ui-local>
+        <option value="all" data-i18n="kessel_all_messages"></option>
+        <option value="alarms" data-i18n="kessel_only_alarms"></option>
+      </select>
+    </div>
+    <div class="tools-actions">
+      <button type="button" id="p08_export" data-ui-local data-i18n="kessel_export" disabled></button>
+      <button type="button" id="p08_clear" class="outline secondary" data-ui-local data-i18n="kessel_clear" disabled></button>
+    </div>
   </div>
+  <p id="p08_clear_result" role="status" hidden></p>
   <article class="card kessel-alarm-card" id="p08_history">
     <p id="p08_history_loading" data-i18n="kessel_history_loading" role="status" hidden></p>
     <p id="p08_history_unavailable" data-i18n="kessel_history_unavailable" hidden></p>
