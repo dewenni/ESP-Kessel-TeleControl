@@ -5,7 +5,7 @@
 
 **Receive KESSEL messages on an ESP32 and view them in your browser**
 
-[🇩🇪 Deutsche Anleitung](README_DE.md) · [WebUI demo](https://dewenni.github.io/ESP-Kessel-TeleControl/) · [Getting started](#getting-started) · [MQTT](#mqtt) · [Home Assistant](#home-assistant) · [Pushover](#pushover)
+[🇩🇪 Deutsche Anleitung](README_DE.md) · [WebUI demo](https://dewenni.github.io/ESP-Kessel-TeleControl/) · [Getting started](#getting-started) · [MQTT](#mqtt) · [ioBroker](#iobroker) · [Home Assistant](#home-assistant) · [Pushover](#pushover)
 
 </div>
 
@@ -58,7 +58,7 @@ Enable **Pushover** to receive notifications on your phone while you are away. U
   - [Dashboard](#dashboard) · [Messages](#messages) · [System](#system) · [Logger](#logger)
   - [Tools](#tools) · [Settings](#settings) · [Help](#help)
 - [Acknowledging alarms](#acknowledging-alarms)
-- [MQTT](#mqtt), [Home Assistant](#home-assistant) and [Pushover](#pushover)
+- [MQTT](#mqtt), [ioBroker](#iobroker), [Home Assistant](#home-assistant) and [Pushover](#pushover)
 - [Updates and backups](#updates-and-backups)
 - [Troubleshooting](#troubleshooting)
 
@@ -305,6 +305,29 @@ Enable MQTT under **Settings → Integrations**. Enter the broker, port and cred
 `sequence` is the local SMS number. `received_at` contains Unix time in seconds (UTC) or `null` if the ESP32 clock was unset at reception. `text` preserves the original SMS. The `events` array contains each distinct code and text pair once and decodes German GSM characters. `index` is the zero-based position among the recognised events in the original SMS. Skipped duplicates can leave gaps. Treat `event_id` as a string to preserve leading zeros.
 
 Unknown codes carry an `unknown` flag on the event. Incomplete messages carry an `incomplete` flag on the SMS. A complete operating report adds a `statistics` object with `mains_hours`, `outage_hours`, `backwater_hours`, `backwater_count` and `flap_count`.
+
+## ioBroker
+
+In the ESP WebUI, go to **Settings → Integrations** and enable **MQTT**, then **Home Assistant**. The ESP32 only publishes the status summary on `esp-kessel-telecontrol/ha/state` when the second option is enabled. You can use this feature without installing Home Assistant.
+
+**Split JSON into states**
+
+Connect the [mqtt-client adapter](https://github.com/iobroker-community-adapters/ioBroker.mqtt-client#split-json-into-states-for-topics) version **4.1.0** or later to the same broker as the ESP32. If you use a custom base topic, replace `esp-kessel-telecontrol` in both fields.
+
+| Setting | Value |
+| --- | --- |
+| subscriptions | `esp-kessel-telecontrol/#` |
+| split JSON into states for topics | `esp-kessel-telecontrol/sms, esp-kessel-telecontrol/ha/state` |
+
+After the next operating report, each value in `statistics`, such as `flap_count` (flap cycles), is available as a separate state without a script. The `events` array remains JSON text.
+
+**Trigger notifications**
+
+The broker retains the latest message on `ha/state`. Trigger a notification when `backwater` or `power_failure` changes to `ON`. `OFF` means the controller reported that the condition cleared. A value of `null` means the state is unknown. The `alarm` field stays `ON` while at least one alarm awaits local acknowledgement. Messages on `sms` may arrive late or more than once after a connection loss.
+
+**Filter out discovery topics**
+
+If you use the [mqtt adapter](https://github.com/ioBroker/ioBroker.mqtt) as your broker and want to avoid creating states for discovery messages, enter `homeassistant/#` under **Ignored Topics**. This filter applies to all devices using that discovery prefix. Leave it out if Home Assistant needs to discover devices on the same broker.
 
 ## Home Assistant
 
