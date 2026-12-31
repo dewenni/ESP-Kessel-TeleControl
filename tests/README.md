@@ -18,6 +18,7 @@ directory. The release and Pages workflows use the same command.
 | [Message storage](kessel_storage.cpp) | NVS migration, recovery after failed writes, history limits, pending deliveries and clearing history while keeping the latest operating report |
 | [MQTT and Home Assistant](mqtt_discovery.cpp) | Discovery, reconnects, event payloads, alarm and modem states, and removal of retained data |
 | [GitHub OTA](github_ota.cpp) | Matching the release tag and OTA file to ESP32, S3 or C3 and rejecting missing or mismatched images |
+| [Web OTA](web_ota.cpp) | Browser upload timeouts, concurrent flash progress, timer wraparound, repeated error callbacks, watchdog restoration, boot partition selection and retry. Uses the real WebUI callbacks with simulated time, flash and watchdog. |
 
 The tests use [stand-ins](host/) for device services. Verify RS232 communication,
 flash writes, OTA restart and delivery to external services on real hardware.

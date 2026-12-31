@@ -31,3 +31,16 @@ with tempfile.TemporaryDirectory() as directory:
         )
         subprocess.run([str(binary)], cwd=directory, check=True)
         print(f"github_ota ({profile}) passed", flush=True)
+
+    # Test the actual WebUI callbacks. web_ota.cpp supplies the device interfaces.
+    for header in ("LittleFS", "crashDiagnostics", "Update", "esp_ota_ops", "basics",
+                   "favicon", "language", "message", "webUI", "webUIhelper", "webUIupdates"):
+        (Path(directory) / (header + ".h")).touch()
+    binary = Path(directory) / "web_ota"
+    subprocess.run(
+        ["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I" + directory, "-Isrc",
+         "tests/web_ota.cpp", "-o", str(binary)],
+        cwd=root, check=True,
+    )
+    subprocess.run([str(binary)], cwd=directory, check=True)
+    print("web_ota passed", flush=True)
