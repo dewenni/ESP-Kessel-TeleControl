@@ -55,8 +55,8 @@ Wenn du auch unterwegs informiert werden möchtest, kannst du Meldungen per **Pu
 - [Hardware und Anschluss](#hardware-und-anschluss)
 - [Inbetriebnahme](#inbetriebnahme)
 - [WebUI](#webui)
-  - [Dashboard](#dashboard) · [Meldungen](#meldungen) · [System](#system) · [Logbuch](#logbuch)
-  - [Tools](#tools) · [Einstellungen](#einstellungen) · [Hilfe](#hilfe)
+  - [Dashboard](#dashboard) · [Meldungen](#meldungen) · [System](#system) · [Diagnose](#diagnose)
+  - [Wartung](#wartung) · [Einstellungen](#einstellungen) · [Hilfe](#hilfe)
 - [Alarme quittieren](#alarme-quittieren)
 - [MQTT](#mqtt), [ioBroker](#iobroker), [Home Assistant](#home-assistant) und [Pushover](#pushover)
 - [Updates und Sicherung](#updates-und-sicherung)
@@ -120,8 +120,8 @@ Die WebUI ist in der Firmware enthalten. Du brauchst dafür keinen separaten Dat
 2. Melde dich im Setup-Modus mit `admin` und `kessel-setup!` an.
 3. Richte unter **Einstellungen → Netzwerk** dein WLAN ein oder aktiviere Ethernet. Mit einem W5500 kannst du den ESP32 auch ohne WLAN-Zugangsdaten betreiben.
 4. Trage unter **Einstellungen → Gerät → GPIO-Zuweisung** die Pins für RX und TX gemäß deiner [Verdrahtung](Doc/hardware_DE.md) ein. Für den W5500 brauchst du hier zusätzlich die SPI-, Interrupt- und Reset-Pins.
-5. Richte unter **Allgemein → Datum & Uhrzeit** NTP ein. Vergib unter **Zugriff & Wartung** eigene Zugangsdaten und aktiviere die WebUI-Anmeldung. Wer die WebUI bedienen kann, kann auch eine Quittierung an die Comfort senden.
-6. Wähle **Neustart**. Der ESP32 speichert die Einstellungen und übernimmt die GPIO-Zuweisung beim Start. Öffne anschließend die im Router angezeigte IP-Adresse. Der voreingestellte Hostname lautet `ESP-Kessel-TeleControl`.
+5. Richte unter **Allgemein → Datum & Uhrzeit** NTP ein. Vergib unter **Zugriff & Sicherheit** eigene Zugangsdaten und aktiviere die WebUI-Anmeldung. Wer die WebUI bedienen kann, kann auch eine Quittierung an die Comfort senden.
+6. Wähle **ESP neu starten** und bestätige den Neustart. Der ESP32 speichert die Einstellungen und übernimmt die GPIO-Zuweisung beim Start. Öffne anschließend die im Router angezeigte IP-Adresse. Der voreingestellte Hostname lautet `ESP-Kessel-TeleControl`.
 
 **Setup-Modus erneut aufrufen** – Drücke am laufenden ESP32 fünfmal kurz die Reset-Taste. Lass den ESP32 zwischen den Tastendrücken kurz anlaufen und warte jeweils weniger als fünf Sekunden. Die Konfiguration bleibt erhalten. Verbinde dich anschließend wie in Schritt 1 mit dem Setup-WLAN.
 
@@ -205,32 +205,36 @@ Prüfe bei Verbindungsproblemen den aktuellen Status von WLAN, Ethernet und MQTT
 
 </details>
 
-### Logbuch
+### Diagnose
 
-Das Logbuch hält bis zu 150 Systemmeldungen im RAM. Du kannst die Aufzeichnung pausieren und die Sortierung ändern. Ein Neustart, **Löschen** oder ein Wechsel des Log-Levels leert das Logbuch. Die KESSEL-SMS unter **Meldungen** bleiben erhalten.
+Die Reiter **Systemlog** und **Modemdiagnose** zeigen zwei Ansichten desselben RAM-Logs mit bis zu 150 Einträgen. Die Modemdiagnose filtert nach dem Kennzeichen `KESSEL` und zeigt Modemstatus, Baudrate, RX- und TX-Verkehr sowie serielle Fehler. Beide Reiter verwenden dieselbe Einstellung **Loglevel** einschließlich **Aus**. Pausieren und ein Wechsel des Loglevels lassen vorhandene Einträge im Speicher. Ein Neustart oder **Löschen** leert das Log. Löschen ist nur im **Systemlog** möglich. Gespeicherte KESSEL-SMS bleiben getrennt unter **Meldungen** erhalten.
 
 <details>
-<summary>Logbuch mit Verbindungsaufbau und SMS-Empfang anzeigen</summary>
+<summary>Reiter Systemlog anzeigen</summary>
 
-![Logbuch mit WLAN- und MQTT-Verbindung sowie den letzten drei SMS-IDs](Doc/logger-de.png)
+![Reiter Systemlog mit WLAN- und MQTT-Verbindung sowie den letzten drei SMS-IDs](Doc/logger-de.png)
 
 </details>
 
-**AT-Diagnose** – Wähle **Level: Debug** und aktiviere die **Aufzeichnung**, bevor du eine Testnachricht auslöst. Zeilen mit `KESSEL` erscheinen auch im seriellen Monitor bei 115200 Baud.
-
-- `RX` kommt von der Comfort, `TX` ist die Antwort des ESP32. Die vorangestellte Baudrate gilt für die Modemschnittstelle.
-- `Idle probe` zeigt die automatische Baudratensuche an. `SMS stored` bestätigt das Speichern einer SMS.
-
-Die AT-Diagnose blendet Rufnummern, PINs und SMS-Inhalte aus. Sichere benötigte Logzeilen, bevor du den vorherigen Log-Level wieder einstellst.
-
-### Tools
-
-Hier installierst du Firmware aus einer lokalen Datei oder direkt von GitHub. Unter **Konfiguration** kannst du die Einstellungen als Datei exportieren oder eine Sicherung auf dem ESP32 anlegen. Die Schritte und die passenden Dateien findest du unter [Updates und Sicherung](#updates-und-sicherung).
+Für neue AT-Details wähle unter **Loglevel** die Stufe **Debug**. Der Wechsel zwischen den Reitern ändert das Loglevel nicht. `RX` kommt von der Comfort, `TX` ist die Antwort des ESP32. Die Baudrate gilt für die Modemschnittstelle. `Idle probe` zeigt die automatische Baudratensuche an, `SMS stored` bestätigt das Speichern einer SMS. Die AT-Diagnose blendet Rufnummern, PINs und SMS-Inhalte aus. Im seriellen Monitor siehst du die Zeilen mit `KESSEL` bei 115200 Baud.
 
 <details>
-<summary>Firmware-Update und Konfiguration anzeigen</summary>
+<summary>Modemdiagnose mit AT-Kommunikation anzeigen</summary>
 
-![Tools mit lokaler Firmwaredatei, GitHub-Update, Import, Export und Backup auf dem Gerät](Doc/tools-de.png)
+![Modemstatus, Baudrate, Datenzähler und gefiltertes KESSEL-Log](Doc/modem-de.png)
+
+</details>
+
+Der Reiter **Absturzdiagnose** bietet gespeicherte Absturzdetails sowie Aktionen zum Herunterladen und Löschen. Für diese Funktionen ist das Servicepasswort erforderlich.
+
+### Wartung
+
+Hier installierst du Firmware aus einer lokalen Datei oder direkt von GitHub. Unter **Konfiguration** kannst du die Einstellungen als Datei exportieren oder eine Sicherung auf dem ESP32 anlegen. Die Seite bietet außerdem einen separat zu bestätigenden ESP-Neustart. Nach Änderungen am Netzwerk oder an den GPIOs erscheint **ESP neu starten** auch in den **Einstellungen**. Die Schritte und passenden Dateien stehen unter [Updates und Sicherung](#updates-und-sicherung).
+
+<details>
+<summary>Firmware-Update, Konfiguration und Neustart anzeigen</summary>
+
+![Wartungsseite mit lokalem und GitHub-Firmwareupdate, Konfiguration und Backup auf dem Gerät](Doc/tools-de.png)
 
 </details>
 
@@ -242,7 +246,7 @@ Hier installierst du Firmware aus einer lokalen Datei oder direkt von GitHub. Un
 | Netzwerk | WLAN, Hostname, IP-Konfiguration und Ethernet (W5500) |
 | Integrationen | MQTT, Home Assistant und Pushover |
 | Gerät | Anlagenname und GPIOs für Modem, LEDs und W5500 |
-| Zugriff & Wartung | WebUI-Anmeldung, separates Servicepasswort für Arduino OTA und Absturzdiagnose |
+| Zugriff & Sicherheit | WebUI-Anmeldung, separates Servicepasswort für Arduino OTA und Absturzdiagnose |
 
 Das Beispiel zeigt RX auf GPIO 16 und TX auf GPIO 17. Richte dich nach den [Pins deines Boards](Doc/hardware_DE.md). Mit `-1` bleibt ein Pin unbelegt. Der ESP32 speichert Änderungen automatisch. Neue GPIO-Zuweisungen übernimmt er beim Neustart.
 
@@ -389,13 +393,13 @@ Bei **100 SMS** ersetzt die nächste Meldung zuerst den ältesten ersetzbaren Ei
 
 ## Updates und Sicherung
 
-Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der WebUI fragt der Browser das neueste öffentliche Release direkt bei GitHub ab und speichert das Ergebnis sechs Stunden lokal. **Erneut prüfen** aktualisiert es sofort. Der bernsteinfarbene Punkt erscheint nur bei einer neueren Version. **Zu den Update-Tools** öffnet die Tools-Seite. Die Installation startest du dort selbst.
+Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der WebUI fragt der Browser das neueste öffentliche Release direkt bei GitHub ab und speichert das Ergebnis sechs Stunden lokal. **Erneut prüfen** aktualisiert es sofort. Der bernsteinfarbene Punkt erscheint nur bei einer neueren Version. **Zur Wartung** öffnet die Wartungsseite. Die Installation startest du dort selbst.
 
-Unter **Tools → Konfiguration** exportierst und importierst du die aktuellen Einstellungen als `config.json`. **Backup erstellen** legt zusätzlich `config_backup.json` direkt auf dem ESP32 ab. **Backup wiederherstellen** ersetzt die aktuellen Einstellungen und startet den ESP32 neu. Bewahre beide Dateien vertraulich auf. Den Meldungsverlauf sicherst du separat unter [Meldungen → CSV herunterladen](#meldungen).
+Unter **Wartung → Konfiguration** exportierst und importierst du die aktuellen Einstellungen als `config.json`. **Backup erstellen** legt zusätzlich `config_backup.json` direkt auf dem ESP32 ab. **Backup wiederherstellen** ersetzt die aktuellen Einstellungen und startet den ESP32 neu. Bewahre beide Dateien vertraulich auf. Den Meldungsverlauf sicherst du separat unter [Meldungen → CSV herunterladen](#meldungen).
 
-**Von GitHub** – Wähle **Tools → Von GitHub → GitHub-Version prüfen**. Für diese Prüfung braucht der ESP32 selbst Internetzugang. Er bietet die Installation an, wenn das neueste öffentliche Release eine andere Version und die passende OTA-Datei für seinen Chip enthält. Eine ältere Version ist als solche gekennzeichnet. Bestätige die Installation und nach dem erfolgreichen Schreiben den Neustart.
+**Von GitHub** – Wähle **Wartung → Von GitHub → GitHub-Version prüfen**. Für diese Prüfung braucht der ESP32 selbst Internetzugang. Er bietet die Installation an, wenn das neueste öffentliche Release eine andere Version und die passende OTA-Datei für seinen Chip enthält. Eine ältere Version ist als solche gekennzeichnet. Bestätige die Installation und nach dem erfolgreichen Schreiben den Neustart.
 
-**Lokale Datei** – Wähle unter **Tools → Lokale Datei** das zu deinem Boardprofil passende `*_ota_*.bin` aus den [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) oder dem lokalen Ordner `release/`. Ein Beispiel für den ESP32-C3 ist `esp32c3_kessel_telecontrol_ota_v0.1.0.bin`. Alternativ kannst du `.pio/build/<Profil>/firmware.bin` verwenden. Wähle **Datei installieren**. Die Datei `*_flash_*.bin` ist für die Erstinstallation per USB vorgesehen.
+**Lokale Datei** – Wähle unter **Wartung → Lokale Datei** das zu deinem Boardprofil passende `*_ota_*.bin` aus den [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) oder dem lokalen Ordner `release/`. Ein Beispiel für den ESP32-C3 ist `esp32c3_kessel_telecontrol_ota_v0.1.0.bin`. Alternativ kannst du `.pio/build/<Profil>/firmware.bin` verwenden. Wähle **Datei installieren**. Die Datei `*_flash_*.bin` ist für die Erstinstallation per USB vorgesehen.
 
 Lass den ESP32 während des Updates am Strom. Prüfe nach dem Neustart unter **System** die installierte Version und im **Dashboard** den nächsten AT-Kontakt.
 
@@ -409,7 +413,8 @@ Bei älteren Konfigurationen ohne `kessel.name` übernimmt die Firmware die neue
 | **Warte auf AT-Dialog** | Der ESP32 wartet nach dem Start auf den ersten AT-Befehl der Comfort. |
 | **Modem-Timeout** | Seit drei Minuten gab es keinen AT-Kontakt. Prüfe Modemtyp, Anschluss und Signalrichtung. Beim nächsten Kontakt wechselt die Anzeige wieder auf **Modem aktiv**. |
 | **Modem aktiv**, aber keine SMS | Prüfe SMS-Ziel und Meldungsarten an der Comfort. Unter **System** siehst du, ob der Meldungsspeicher verfügbar ist. |
-| `+CMS ERROR: 500` | Prüfe im [Logbuch](#logbuch) bei **Debug** den Grund in der `RX`-Zeile. Bei `SMS store failed` prüfe den Speicher unter **System → KESSEL-Modem** und bei **Voll** die offenen Alarme. Auch `SMS empty`, `SMS invalid` und `SMS timeout` führen zu diesem Fehler. |
+| `+CMS ERROR: 500` | Öffne [Diagnose → Modemdiagnose](#diagnose), stelle das **Loglevel** auf **Debug** und prüfe den Grund in der `RX`-Zeile. Bei `SMS store failed` prüfe den Speicher unter **System → KESSEL-Modem** und bei **Voll** die offenen Alarme. Auch `SMS empty`, `SMS invalid` und `SMS timeout` führen zu diesem Fehler. |
+| Absturzdetails sind nicht verfügbar | Prüfe unter **Diagnose → Absturzdiagnose**, ob ein Bericht vorliegt. Das Servicepasswort legst du unter **Einstellungen → Zugriff & Sicherheit → Service-Zugänge** fest. |
 | **An der Comfort quittieren** fehlt | Prüfe, ob in der aktuellen Modemsitzung eine Alarm-SMS mit Stationsname und gültigem Ziel eingegangen ist. |
 | Meldungen erscheinen lokal, aber nicht auf dem Smartphone | Prüfe Netzwerk, Uhrzeit, Pushover-Zugangsdaten und Filter. |
 

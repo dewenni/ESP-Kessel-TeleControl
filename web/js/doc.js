@@ -1,5 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
-  initCrashDiagnostics();
+  initDiagnostics();
+  initRestartActions();
   initPageHeader();
   initMobileNavigation();
   initInformationPages();

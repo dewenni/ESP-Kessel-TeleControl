@@ -124,6 +124,8 @@
   ],
   "log": [
     "[29.12.2026 - 18:31:06]  I  KESSEL: SMS #0043 received",
+    "[29.12.2026 - 18:31:06]  D  KESSEL: 115200 RX SMS stored (51 B) | TX +CMGS: 1, OK",
+    "[29.12.2026 - 18:31:05]  D  KESSEL: 115200 RX AT+CMGS=[hidden] (21 B) | TX >",
     "[29.12.2026 - 18:02:06]  I  KESSEL: SMS #0042 received",
     "[29.12.2026 - 15:11:06]  I  KESSEL: SMS #0041 received",
     "[29.12.2026 - 14:09:26]  I  MQTT: Connected",

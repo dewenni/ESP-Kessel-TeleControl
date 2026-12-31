@@ -54,7 +54,7 @@
   },
   "logger": {
     "enable": true,
-    "level": 3,
-    "order": 0
+    "level": 4,
+    "order": 1
   }
 }

@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.querySelectorAll(
     "#tab11 button, #tab11 input, #p12_btn_restart, #p12_mqtt_test_btn, #p12_pushover_test_btn, " +
     "#p12_wifi_ssid_scan_btn, #p12_wifi_ap_scan_btn, #p12_ntp_open_dialog_btn, " +
-    "#p12_crash_panel button, #tab10 button, #cfg_logger_enable, #cfg_logger_level, input[type=password]"
+    "#p12_crash_panel button, #p10_log_view button, #cfg_logger_level, input[type=password]"
   ).forEach(control => { control.disabled = true; });
   document.querySelectorAll("#tab11 form").forEach(form => {
     form.addEventListener("submit", event => {
@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const publish = detail => window.dispatchEvent(new CustomEvent("webui:message", { detail }));
   function render() {
     const de = document.documentElement.lang === "de";
+    document.getElementById("p12_crash_status").textContent = user_translations.crash_none[de ? "de" : "en"];
     const modem = de ? "Modem aktiv" : "Modem active";
     const connected = de ? "Verbunden" : "Connected";
     const estimate = demo.mainsEstimate.toFixed(1);
@@ -54,7 +55,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   render();
   const order = document.getElementById("cfg_logger_order");
-  const renderLog = () => logger({ cmd: "add_log", entry: order.value === "1" ? [...demo.log].reverse() : demo.log });
+  const renderLog = () => logger({ cmd: "add_log", entry: order.value === "1" ? demo.log : [...demo.log].reverse() });
   order.addEventListener("change", renderLog);
   renderLog();
 });

@@ -80,6 +80,7 @@ void updateKesselMessages() {
   const uint32_t latest = kesselLatestSequence();
   JsonDocument doc;
   doc["type"] = "kesselMessages";
+  if (setupMode) doc["setup"] = true;
   doc["historyId"] = latestHistoryId();
   doc["canClear"] = !setupMode && kesselStorageAvailable() && kesselModem().ackState() != ComfortAck::Queued;
   if (const auto *record = kesselRecord(latest)) {

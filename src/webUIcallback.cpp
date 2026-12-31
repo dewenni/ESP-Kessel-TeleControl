@@ -252,7 +252,11 @@ void webCallback(const char *elementId, const char *value) {
 
   // Restart (and save)
   if (strcmp(elementId, "restartAction") == 0) {
-    if (!configSaveToFile()) return;
+    if (EspSysUtil::OTA::getInstance().isActive() || !configSaveToFile()) {
+      webUI.wsUpdateWebDisabled("p11_btn_restart", false);
+      webUI.wsUpdateWebDisabled("p12_btn_restart", false);
+      return;
+    }
     EspSysUtil::RestartReason::saveLocal("webUI command");
     delay(300);
     ESP.restart();
@@ -263,13 +267,23 @@ void webCallback(const char *elementId, const char *value) {
     config.log.enable = EspStrUtil::stringToBool(value);
     setLogRecording(config.log.enable);
   }
-  if (strcmp(elementId, "cfg_logger_level") == 0) {
-    config.log.level = constrain(atoi(value), 1, 4);
-    clearLogBuffer();
-    setLogLevel(config.log.level);
+  if (!strcmp(elementId, "cfg_logger_level")) {
+    // Zero stops the RAM log. Keep the saved severity for serial output and backups.
+    if (value[0] >= '0' && value[0] <= '4' && !value[1]) {
+      const int level = value[0] - '0';
+      config.log.enable = level != 0;
+      setLogRecording(config.log.enable);
+      if (level && level != config.log.level) {
+        config.log.level = level;
+        setLogLevel(level);
+      }
+    }
+    webUI.wsUpdateWebText("cfg_logger_level", config.log.enable ? long(config.log.level) : 0L, true);
+    return;
   }
   if (strcmp(elementId, "cfg_logger_order") == 0) {
     config.log.order = !strcmp(value, "1") ? 1 : 0;
+    webUI.wsUpdateWebText("cfg_logger_order", long(config.log.order), true);
   }
   if (strcmp(elementId, "p10_log_clr_btn") == 0) {
     clearLogBuffer();

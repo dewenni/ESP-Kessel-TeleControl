@@ -65,8 +65,10 @@ function initCrashDiagnostics() {
     catch (error) { result = error.message; }
     finally { busy = false; render(); }
   }
-  panel.addEventListener("toggle", () => { if (panel.open) refresh(); });
-  window.addEventListener("webui:connected", () => { if (panel.open) refresh(); else render(); });
+  window.addEventListener("webui:connected", () => {
+    if (!panel.hidden && document.getElementById("tab10").classList.contains("active")) refresh();
+    else render();
+  });
   get("cfg_lang").addEventListener("change", render);
   buttons.forEach((button, index) => button.addEventListener("click", async () => {
     if (busy || !connected()) return;
@@ -98,7 +100,7 @@ function initCrashDiagnostics() {
           }
           const url = URL.createObjectURL(new Blob(chunks, { type: "application/octet-stream" }));
           const link = document.createElement("a");
-          link.href = url; link.download = `buderus-coredump-${info.sha256 || "unknown"}.bin`;
+          link.href = url; link.download = `kessel-coredump-${info.sha256 || "unknown"}.bin`;
           document.body.append(link); link.click(); link.remove();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
           result = "crash_downloaded";
@@ -108,4 +110,5 @@ function initCrashDiagnostics() {
     finally { password = ""; busy = false; render(); }
   }));
   render();
+  return refresh;
 }
