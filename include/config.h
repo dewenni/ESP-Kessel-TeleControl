@@ -4,7 +4,7 @@
 /*-------------------------------------------------------------------------------
 General Configuration
 --------------------------------------------------------------------------------*/
-#define VERSION "v0.1.0" // internal program version
+#define VERSION "v0.2.0" // internal program version
 
 #define KESSEL_HOSTNAME "ESP-Kessel-TeleControl"
 #define KESSEL_MQTT_TOPIC "esp-kessel-telecontrol"

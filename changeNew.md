@@ -1,35 +1,31 @@
-# v0.1.0
+# v0.2.0
 
 ## Deutsch
 
-Mit **ESP-Kessel-TeleControl** empfängst du Meldungen deiner KESSEL Comfort im eigenen Netzwerk. Der ESP32 emuliert das TeleControl-Modem über RS232. Für die Anzeige im Browser brauchst du weder eine SIM-Karte noch einen Mobilfunkvertrag.
+Unter **Diagnose → Modemdiagnose** siehst du jetzt, ob die Comfort mit dem ESP32 kommuniziert. Zum Testen wählst du **Debug** und löst an der Comfort eine Testnachricht aus.
 
-- **Rückstau und Netzausfall im Blick.** Das [Dashboard](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/Doc/dashboard-de.png) zeigt die Anzahl unquittierter Alarme. Meldet die Comfort das Ende eines Rückstaus oder die Rückkehr der Netzspannung, erscheint die Entwarnung beim zugehörigen Alarm.
-- **Alarme quittieren.** Mit **Lokal bestätigen** quittierst du einen einzelnen Eintrag auf dem ESP32. **An der Comfort quittieren** stellt eine Antwort-SMS für die gesamte Station bereit. Die Rückmeldung `201` bestätigt das Stummschalten des Alarmtons. Der Fehler kann weiterhin anstehen.
-- **Betriebswerte.** Das Dashboard zeigt Netzbetrieb, Netzausfall, Rückstaudauer, Rückstauereignisse und Klappenzyklen aus dem letzten Betriebsbericht. Beim Netzbetrieb siehst du den gemeldeten Wert und die aktuelle Schätzung getrennt.
-- **Meldungen und CSV-Export.** Der ESP32 speichert bis zu 100 SMS. Die [Meldungsliste](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/Doc/messages-de.png) zeigt jedes Ereignis in einer eigenen Zeile. Ereignisse derselben SMS teilen sich eine SMS-ID. Du kannst die gefilterte Liste als CSV herunterladen oder den gesamten Verlauf nach Bestätigung löschen.
-- **Benachrichtigungen und Hausautomation.** Pushover schickt dir Alarme oder alle Meldungen aufs Smartphone. MQTT liefert die Ereignisse als JSON. Home Assistant erkennt das Gerät über MQTT Discovery.
-- **WebUI auf Deutsch und Englisch.** Über WLAN oder W5500-Ethernet erreichst du das Systemlog, die durchsuchbare Tabelle der Meldungscodes und die Einstellungen. Unter **Tools** sicherst du die Konfiguration und installierst Firmware aus einer lokalen Datei oder direkt von GitHub.
+- **Modemdiagnose.** Die [neue Ansicht](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/Doc/modem-de.png) zeigt Modemstatus, Baudrate, empfangene und gesendete Bytes sowie serielle Fehler. Sie filtert die KESSEL-Zeilen aus dem Systemlog. Bei Debug siehst du neue AT-Befehle und die Antworten des ESP32.
+- **Systemlog und Absturzberichte.** Das [Systemlog](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/Doc/logger-de.png) und die Modemdiagnose teilen sich ein Loglevel. Mit **Aus** pausierst du die Aufzeichnung. Vorhandene Einträge bleiben bei einem Stufenwechsel erhalten. Absturzberichte findest du im dritten Reiter. Gespeicherte SMS bleiben unter **Meldungen**.
+- **Wartung.** Firmware-Updates, Sicherung, Wiederherstellung und der bestätigte ESP-Neustart stehen auf [einer Seite](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/Doc/tools-de.png). Nach Netzwerk- oder GPIO-Änderungen kannst du den ESP auch direkt in den Einstellungen neu starten.
+- **Zuverlässigere Web-Updates.** Auch bei unverändertem Prozentwert erkennt der ESP den Schreibfortschritt. Bei einem Abbruch bleibt die erste Fehlermeldung erhalten. War der Watchdog vor dem Upload aktiv, schaltet der ESP ihn genau einmal wieder ein. So bleibt das Log frei von wiederholten Watchdog-Warnungen.
 
-### Installation und Updates
+### Update von v0.1.0
 
-Wähle die Datei für **ESP32**, **ESP32-S3** oder **ESP32-C3 SuperMini**. Für die Erstinstallation per USB verwendest du `*_flash_*.bin` ab Adresse `0x0`. Für ein Update über die WebUI verwendest du `*_ota_*.bin`. Das passende `*_debug_*.zip` enthält die Symbole für die Absturzdiagnose.
+Öffne in der bisherigen WebUI **Tools**. Wähle **Von GitHub** oder lade unter **Lokale Datei** die passende Datei `*_ota_v0.2.0.bin` für deinen Chip hoch. Bestätige anschließend den Neustart. Die Korrektur für Web-Updates greift ab dem Start von v0.2.0.
 
-[Inbetriebnahme](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/README_DE.md#inbetriebnahme) · [Verdrahtung](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/Doc/hardware_DE.md) · [Updates und Sicherung](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/README_DE.md#updates-und-sicherung)
+[Updates und Sicherung](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/README_DE.md#updates-und-sicherung) · [Erstinstallation per USB](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/README_DE.md#inbetriebnahme)
 
 ## English
 
-**ESP-Kessel-TeleControl** brings messages from your KESSEL Comfort controller to your local network. The ESP32 emulates the TeleControl modem over RS232. You can read messages in your browser without a SIM card or mobile plan.
+Open **Diagnostics → Modem diagnostics** to check communication between the Comfort controller and the ESP32. Select **Debug** and trigger a test message on the controller.
 
-- **Backwater and power outages.** The [dashboard](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/Doc/dashboard-en.png) shows how many alarms still need acknowledgement. When the controller reports that backwater has subsided or power has returned, the dashboard shows the clearance alongside the original alarm.
-- **Alarm acknowledgements.** **Confirm locally** acknowledges a single event on the ESP32. **Acknowledge on Comfort** prepares a reply SMS for the entire station. Code `201` confirms that the buzzer was silenced. The fault may still be present.
-- **Operating data.** The dashboard shows time on mains power, outage duration, backwater duration, backwater events and flap cycles from the latest report. The estimated time on mains power appears alongside the reported value.
-- **Message history and CSV export.** The ESP32 stores up to 100 SMS messages. The [message list](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/Doc/messages-en.png) shows one row per event. Events from the same SMS share an ID. Download the filtered list as CSV or clear the entire history after confirmation.
-- **Notifications and home automation.** Pushover sends alarms or all messages to your phone. MQTT delivers events as JSON. Home Assistant detects the device through MQTT discovery.
-- **WebUI in English and German.** Access the system log, searchable message codes and settings over Wi-Fi or W5500 Ethernet. Use **Tools** to back up your configuration and install firmware from a local file or directly from GitHub.
+- **Modem diagnostics.** The [new view](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/Doc/modem-en.png) shows modem status, baud rate, received and transmitted bytes, and serial errors. It filters the system log for KESSEL entries. Debug adds new AT commands and ESP32 replies.
+- **System log and crash reports.** The [system log](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/Doc/logger-en.png) and modem diagnostics share a log level. Choose **Off** to pause recording. Changing the level preserves existing entries. Crash reports have their own tab. Stored SMS messages remain under **Messages**.
+- **Maintenance.** Firmware updates, configuration backups, restores and a confirmed ESP restart are on [one page](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/Doc/tools-en.png). After changing network settings or pin assignments, you can also restart the ESP directly from Settings.
+- **More reliable web updates.** The ESP tracks flash writes even when the displayed percentage stays the same. If an upload fails, the first error remains visible. If the watchdog was active before the upload, the ESP reactivates it once, keeping duplicate warnings out of the log.
 
-### Installation and updates
+### Updating from v0.1.0
 
-Choose the file for **ESP32**, **ESP32-S3** or **ESP32-C3 SuperMini**. For the initial USB installation, flash `*_flash_*.bin` at offset `0x0`. For updates through the WebUI, select `*_ota_*.bin`. The matching `*_debug_*.zip` contains symbols for decoding crash reports.
+Open **Tools** in the existing WebUI. Choose **From GitHub** or use **Local file** to upload the `*_ota_v0.2.0.bin` file for your chip. Confirm the restart. The web update fix takes effect once v0.2.0 is running.
 
-[Getting started](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/README.md#getting-started) · [Wiring](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/Doc/hardware.md) · [Updates and backups](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.1.0/README.md#updates-and-backups)
+[Updates and backups](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/README.md#updates-and-backups) · [Initial USB installation](https://github.com/dewenni/ESP-Kessel-TeleControl/blob/v0.2.0/README.md#getting-started)

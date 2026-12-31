@@ -399,7 +399,7 @@ Use **Maintenance → Configuration** to export or import the current settings a
 
 **From GitHub** – Select **Maintenance → From GitHub → Check GitHub version**. The ESP32 itself needs internet access for this check. It offers installation if the latest public release has a different version and includes the matching OTA image for its chip. Older versions carry a downgrade warning. Confirm installation, then confirm the restart once the firmware has been written.
 
-**Local file** – Under **Maintenance → Local file**, select the `*_ota_*.bin` file for your board profile from [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) or the local `release/` folder. An example for the ESP32-C3 is `esp32c3_kessel_telecontrol_ota_v0.1.0.bin`. You can also use `.pio/build/<profile>/firmware.bin`. Select **Install file**. Reserve `*_flash_*.bin` for initial installation over USB.
+**Local file** – Under **Maintenance → Local file**, select the `*_ota_*.bin` file for your board profile from [Releases](https://github.com/dewenni/ESP-Kessel-TeleControl/releases) or the local `release/` folder. An example for the ESP32-C3 is `esp32c3_kessel_telecontrol_ota_v0.2.0.bin`. You can also use `.pio/build/<profile>/firmware.bin`. Select **Install file**. Reserve `*_flash_*.bin` for initial installation over USB.
 
 Keep the ESP32 powered throughout the update. After the restart, verify the installed version under **System** and check **Dashboard** for the next AT contact.
 

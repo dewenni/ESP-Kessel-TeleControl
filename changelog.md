@@ -1,3 +1,13 @@
+# v0.2.0
+
+- [FEATURE] Add modem diagnostics with live RS232 counters and a local filter for KESSEL log entries. Group the system log, modem diagnostics and crash reports under Diagnostics.
+- [CHANGE] Use one log level selector with an Off option. Preserve the RAM log when pausing or changing the level.
+- [CHANGE] Group updates, backups, restores and confirmed restarts under Maintenance. Add a restart shortcut after network or GPIO changes. Refresh settings navigation, system card order and update indicators.
+- [FIX] Track browser uploads independently of other OTA transports. Check flash progress before aborting a stalled upload, restore the previous watchdog state once and verify boot partition selection.
+- [FIX] Use the Kessel project name for downloaded crash reports.
+- [TEST] Cover upload timeouts, concurrent progress, repeated errors, watchdog restoration and retries in the host test suite.
+- [DOCS] Refresh both WebUI guides, screenshots and demo data. Document the ioBroker MQTT integration.
+
 # v0.1.0
 
 Initial release of ESP-Kessel-TeleControl.
